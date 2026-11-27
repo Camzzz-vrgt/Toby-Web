@@ -77,19 +77,96 @@
     });
   }
 
+  var scriptUrl = typeof window === 'undefined'
+    ? self.location.href
+    : (document.currentScript && document.currentScript.src) || location.href;
+  var originalFetch = (typeof window === 'undefined' ? self.fetch : window.fetch).bind(
+    typeof window === 'undefined' ? self : window
+  );
+  var knownMusic;
+  function removedMusicKeys() {
+    if (!knownMusic) {
+      var manifestUrl = new URL('music-manifest.json', scriptUrl).href;
+      var fromNet = originalFetch(manifestUrl);
+      var fromCache = typeof caches !== 'undefined'
+        ? caches.match(manifestUrl).catch(function () { return null; })
+        : Promise.resolve(null);
+      knownMusic = fromNet.catch(function () { return fromCache; })
+        .then(function (response) { if (!response || !response.ok) throw new Error('No music manifest'); return response.json(); })
+        .then(function (manifest) {
+          var keys = new Set();
+          manifest.groups.forEach(function (group) {
+            group.files.forEach(function (name) { keys.add(group.key + '|' + name); });
+          });
+          return keys;
+        }).catch(function () { return null; });
+    }
+    return knownMusic;
+  }
+
+  function withSilentMusic(response, key, path) {
+    if (response.status !== 404) return Promise.resolve(response);
+    return removedMusicKeys().then(function (keys) {
+      if (!keys || !keys.has(key)) return response;
+      return originalFetch(new URL('silent-music.ogg', scriptUrl).href)
+        .then(function (silent) { return silent.ok ? silent : response; })
+        .catch(function () { return response; });
+    });
+  }
+
+  // offline path: a removed-music request whose network fetch threw should
+  // still resolve to the silent stub (itself pinned in Cache Storage by the
+  // launcher's download flow). Non-removed keys keep failing loudly.
+  function silentIfRemoved(key, path) {
+    var silentUrl = new URL('silent-music.ogg', scriptUrl).href;
+    return removedMusicKeys().then(function (keys) {
+      if (!keys || !keys.has(key)) throw new Error('network unavailable');
+      return caches.match(silentUrl).then(function (hit) {
+        return hit || originalFetch(silentUrl);
+      });
+    });
+  }
+
   if (typeof window === 'undefined') {
     /* ---------------- service worker mode ---------------- */
     self.addEventListener('install', function (ev) { self.skipWaiting(); });
     self.addEventListener('activate', function (ev) { ev.waitUntil(clients.claim()); });
     self.addEventListener('fetch', function (ev) {
       if (ev.request.method !== 'GET') return;
+      var url;
+      try { url = new URL(ev.request.url); } catch (e) { return; }
+      if (url.origin !== location.origin) return;
+      // Some ports build lazy import()/asset paths from location.pathname —
+      // under /files/<port>/ that doubles to /files/<port>/files/<port>/...
+      // Resolve the doubled prefix back to the real path before lookup.
+      var eff = url;
+      var m = /^\/files\/([^/]+)\/files\/\1\//.exec(eff.pathname);
+      while (m) {
+        eff = new URL('/files/' + m[1] + '/' + eff.pathname.slice(m[0].length) + eff.search, eff);
+        m = /^\/files\/([^/]+)\/files\/\1\//.exec(eff.pathname);
+      }
       var key;
-      try { key = keyForPath(new URL(ev.request.url).pathname); } catch (e) { return; }
-      if (!key) return;
+      try { key = keyForPath(eff.pathname); } catch (e) { return; }
+      if (!key) {
+        // offline downloads live in Cache Storage (written by the launcher UI);
+        // non-audio files just pass through to the cache or network
+        ev.respondWith(
+          caches.match(eff.href).then(function (hit) {
+            return hit || fetch(eff.href);
+          })
+        );
+        return;
+      }
       ev.respondWith(
         lookup(key).then(function (blob) {
-          return blob ? blobResponse(blob, key) : fetch(ev.request);
-        }).catch(function () { return fetch(ev.request); })
+          if (blob) return blobResponse(blob, key);
+          return caches.match(eff.href).then(function (hit) {
+            if (hit) return hit;
+            return fetch(eff.href)
+              .then(function (response) { return withSilentMusic(response, key, eff.pathname); })
+              .catch(function () { return silentIfRemoved(key, eff.pathname); });
+          });
+        }).catch(function () { return fetch(eff.href); })
       );
     });
     return;
@@ -106,7 +183,10 @@
       if (!key) return OF.apply(this, arguments);
       var self = this, args = arguments;
       return lookup(key).then(function (blob) {
-        return blob ? blobResponse(blob, key) : OF.apply(self, args);
+        return blob ? blobResponse(blob, key)
+          : OF.apply(self, args).then(function (response) {
+            return withSilentMusic(response, key, new URL(url, location.href).pathname);
+          });
       }).catch(function () { return OF.apply(self, args); });
     };
   }
