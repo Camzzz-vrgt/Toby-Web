@@ -4,3 +4,6 @@ files/knight-rematch/index.part* -text -diff
 files/lost-deltarune/game.unx.part* -text -diff
 files/offline-bingo/chapter*/game.unx* -text -diff
 files/chaos-randomizer/chapter*/game.unx* -text -diff
+*.part0* -text -diff
+*.part1 -text -diff
+*.part2 -text -diff
