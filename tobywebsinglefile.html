@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <base href="https://cdn.jsdelivr.net/gh/Camzzz-vrgt/Toby-Web@4466c51068a356b3b342c9090ce33b89214ad598/">
+  <base href="https://cdn.jsdelivr.net/gh/Camzzz-vrgt/Toby-Web@7594a0297043ee21513d688c91191855db733169/">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Toby Web</title>
@@ -6927,8 +6927,8 @@
     const audio = document.getElementById("drone");
     const SITE_MUSIC_VOLUME_KEY = "dul_site_music_volume";
     const TAB_APPEARANCE_KEY = "dul_tab_appearance";
-    const FILES_BASE = "https://cdn.jsdelivr.net/gh/Camzzz-vrgt/Toby-Web@4466c51068a356b3b342c9090ce33b89214ad598/files/";
-    const LARGE_FILE_FALLBACK_BASE = "https://raw.githack.com/Camzzz-vrgt/Toby-Web/4466c51068a356b3b342c9090ce33b89214ad598/files/"
+    const FILES_BASE = "https://cdn.jsdelivr.net/gh/Camzzz-vrgt/Toby-Web@7594a0297043ee21513d688c91191855db733169/files/";
+    const LARGE_FILE_FALLBACK_BASE = "https://raw.githack.com/Camzzz-vrgt/Toby-Web/7594a0297043ee21513d688c91191855db733169/files/"
     const DEFAULT_TAB_APPEARANCE = "toby-web";
     const TAB_APPEARANCES = {
       "toby-web": { title: "Toby Web", icon: FILES_BASE + "favicon.png" },
@@ -8006,7 +8006,31 @@
             } catch {}
           }
         }
-        const response = await fetch(fetchUrl);
+        async function fetchWithParts(url) {
+          const direct = await fetch(url);
+          if (direct.ok) return direct;
+          const pad = n => ".part" + String(n).padStart(3, "0");
+          const first = await fetch(url + pad(1)).catch(() => null);
+          if (!first || !first.ok) {
+            if (url.indexOf(FILES_BASE) === 0) {
+              const gh = await fetch(LARGE_FILE_FALLBACK_BASE + url.slice(FILES_BASE.length)).catch(() => null);
+              if (gh && gh.ok) return gh;
+            }
+            return direct;
+          }
+          const bufs = [await first.arrayBuffer()];
+          for (let n = 2; n < 2000; n += 1) {
+            const r = await fetch(url + pad(n)).catch(() => null);
+            if (!r || !r.ok) break;
+            bufs.push(await r.arrayBuffer());
+          }
+          const total = bufs.reduce((a, b) => a + b.byteLength, 0);
+          const merged = new Uint8Array(total);
+          let off = 0;
+          for (const b of bufs) { merged.set(new Uint8Array(b), off); off += b.byteLength; }
+          return new Response(merged, { status: 200 });
+        }
+        const response = await fetchWithParts(fetchUrl);
         if (!response.ok) throw new Error("Could not load " + fetchUrl);
         let html = await response.text();
         // Pages that need cross-origin isolation (SharedArrayBuffer, WASM
@@ -8023,7 +8047,7 @@
         const pageBase = assetBaseOverride
           ? new URL(assetBaseOverride, document.baseURI).href
           : fetchUrl.slice(0, fetchUrl.lastIndexOf("/") + 1);
-        const historyGuard = '<script>(function(){var cdn="' + FILES_BASE + '",fallback="' + LARGE_FILE_FALLBACK_BASE + '",originalFetch=window.fetch.bind(window);window.fetch=async function(input,init){var response=await originalFetch(input,init),url=response.url||(typeof input==="string"?input:(input&&input.url)||"");if(!response.ok&&url.indexOf(cdn)===0){return originalFetch(fallback+url.slice(cdn.length),init)}return response};var NativeURL=window.URL,locHref=location.href,locDir=locHref.slice(0,locHref.lastIndexOf("/")+1);window.URL=function(url,base){if(base!=null){var s=String(base);if(s===locHref||s===locDir)base=document.baseURI}return new NativeURL(url,base)};window.URL.prototype=NativeURL.prototype;Object.setPrototypeOf(window.URL,NativeURL);["pushState","replaceState"].forEach(function(name){var original=history[name].bind(history);history[name]=function(state,title,url){try{return original(state,title,url)}catch(error){return original(state,title,location.href)}}});var realAlert=window.alert.bind(window);window.alert=function(msg){if(/won.t work until you upload them/i.test(String(msg)))return;realAlert(msg)}})();<\/script>';
+        const historyGuard = '<script>(function(){var cdn="' + FILES_BASE + '",fallback="' + LARGE_FILE_FALLBACK_BASE + '",originalFetch=window.fetch.bind(window);window.fetch=async function(input,init){var response=await originalFetch(input,init),url=response.url||(typeof input==="string"?input:(input&&input.url)||"");if(!response.ok&&url.indexOf(cdn)===0){var rel=url.slice(cdn.length),pad=function(n){return ".part"+String(n).padStart(3,"0")},firstp=await originalFetch(url+pad(1),init).catch(function(){return null});if(firstp&&firstp.ok){var bufs=[await firstp.arrayBuffer()];for(var n=2;n<2000;n+=1){var r=await originalFetch(url+pad(n),init).catch(function(){return null});if(!r||!r.ok)break;bufs.push(await r.arrayBuffer())}var total=bufs.reduce(function(a,b){return a+b.byteLength},0),merged=new Uint8Array(total),off=0;bufs.forEach(function(b){merged.set(new Uint8Array(b),off);off+=b.byteLength});return new Response(merged,{status:200})}return originalFetch(fallback+rel,init)}return response};var NativeXHR=window.XMLHttpRequest;window.XMLHttpRequest=function(){var x=new NativeXHR(),mine=this,umethod,uurl;mine.open=function(m,u){umethod=m;uurl=u;return x.open.apply(x,arguments)};["setRequestHeader","abort","getResponseHeader","getAllResponseHeaders","overrideMimeType"].forEach(function(fn){mine[fn]=function(){return x[fn]&&x[fn].apply(x,arguments)}});mine.send=function(){var useWrap=(umethod||"GET")==="GET"&&(mine.responseType==="arraybuffer"||mine.responseType==="blob"||mine.responseType==="")&&typeof uurl==="string"&&uurl.indexOf(cdn)===0;if(!useWrap)return x.send.apply(x,arguments);window.fetch(uurl).then(function(r){return r.arrayBuffer().then(function(buf){try{Object.defineProperty(mine,"status",{get:function(){return r.status}});Object.defineProperty(mine,"statusText",{get:function(){return r.statusText}});Object.defineProperty(mine,"response",{get:function(){return mine.responseType==="blob"?new Blob([buf]):mine.responseType==="arraybuffer"?buf:new TextDecoder().decode(buf)}});Object.defineProperty(mine,"responseText",{get:function(){return new TextDecoder().decode(buf)}});Object.defineProperty(mine,"readyState",{get:function(){return 4}});Object.defineProperty(mine,"responseURL",{get:function(){return uurl}})}catch(e){}if(mine.onreadystatechange)mine.onreadystatechange();if(mine.onload)mine.onload()}).catch(function(){})}).catch(function(err){if(mine.onerror)mine.onerror(err);if(mine.onloadend)mine.onloadend()})};["readyState","status","statusText","response","responseText","responseURL","responseType","timeout","withCredentials","upload"].forEach(function(prop){try{if(!(prop in mine))Object.defineProperty(mine,prop,{get:function(){return x[prop]},set:function(v){try{x[prop]=v}catch(e){}}})}catch(e){}})};window.XMLHttpRequest.prototype=NativeXHR.prototype;var NativeURL=window.URL,locHref=location.href,locDir=locHref.slice(0,locHref.lastIndexOf("/")+1);window.URL=function(url,base){if(base!=null){var s=String(base);if(s===locHref||s===locDir)base=document.baseURI}return new NativeURL(url,base)};window.URL.prototype=NativeURL.prototype;Object.setPrototypeOf(window.URL,NativeURL);["pushState","replaceState"].forEach(function(name){var original=history[name].bind(history);history[name]=function(state,title,url){try{return original(state,title,url)}catch(error){return original(state,title,location.href)}}});var realAlert=window.alert.bind(window);window.alert=function(msg){if(/won.t work until you upload them/i.test(String(msg)))return;realAlert(msg)}})();<\/script>';
         // Several GameMaker exports resolve runner.data/runner.wasm from the
         // launcher URL instead of the injected base. Keep those runtime files
         // beside the remotely fetched game page.
