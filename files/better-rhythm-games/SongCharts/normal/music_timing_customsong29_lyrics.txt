@@ -1,0 +1,56 @@
+42,She's the nya nya girl
+43.67,with the mya mya bri-gade
+45,ji-go-ku de mo-e-re-ba ii no
+46.67,pu-ri-ti ka-ku-mei
+47.83,se-kai o ma-mo-rii-ru
+49.17,ne-ko no nya mo ri-zu-mu
+50.50,She's sav-ing the day
+51.67,Mew Mew ta-su-ke-te~
+53,She's the nya nya girl
+54.33,who is rea-dy to play
+55.67,ten-go-ku de KISS su-re-ba ii no
+57.33,ky-u-ti ka-ku-mei
+58.50,se-kai o sat-su-rii-ku
+59.83,ben-to o wa-su-rii-chu
+61.17,She's sav-ing the day
+62.33,Mew Mew ta-su-ke-te~
+63.67,She is sav-ing the day
+65,ne-ko at-su-me-me~
+66.33,She is sav-ing the day
+67.67,ka-shi wa-ka-ra-ne~
+69,Cu-tie Mew Mew Ma-gic
+70.33,de hen-shin shi-chai-ma-sho
+73.32
+109.33,Sweet na a-na-ta e
+112,Bul-let bul-let wish you luck
+114.33,ho-ra pun-su-ka u-ta-go-e
+117.33,Mew it mew it you'll be struck
+119.67,de-mo DREAM na ko-ko-ro de
+122.67,gyu-tto gyu-tto ket-su-i shi-te
+127.33,Cu-tie's here
+130,Kit-ty's here
+132.67,To save you
+135
+136.67,She's the nya nya girl
+138.34,with the mya mya bri-gade
+139.67,ji-go-ku de mo-e-re-ba ii no
+141.33,pu-ri-ti ka-ku-mei
+142.50,se-kai o ma-mo-rii-ru
+143.83,ne-ko no nya mo ri-zu-mu
+145.17,She's sav-ing the day
+146.33,Mew Mew ta-su-ke-te~
+147.67,She's the nya nya girl
+149,who is rea-dy to play
+150.33,ten-go-ku de KISS su-re-ba ii no
+152,ky-u-ti ka-ku-mei
+153.17,se-kai o sat-su-rii-ku
+154.50,ben-to o wa-su-rii-chu
+155.83,She's sav-ing the day
+157,Mew Mew ta-su-ke-te~
+158.33,She is sav-ing the day
+159.67,ne-ko at-su-me-me~
+161,She is sav-ing the day
+162.33,ka-shi wa-ka-ra-ne~
+163.67,Cu-tie Mew Mew Ma-gic
+165,de hen-shin shi-chai-ma-sho
+168

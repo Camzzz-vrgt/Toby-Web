@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>DELTARUNE: NORTHERNLIGHT — webport</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<link rel="icon" href="./favicon.ico" />
+<!-- SINGLEFILE_STANDALONE: .NET/WASM WebGPU app — module scripts, 186MB runtime+assets and IDBFS saves need a real same-origin document, not document.write injection. -->
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#000; overflow:hidden; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  canvas.emscripten {
+    display:block; image-rendering:pixelated; image-rendering:crisp-edges;
+    outline:none; background:#000;
+    /* 640x480 logical, letterboxed by JS resize to integer scale */
+  }
+  #loading {
+    position:fixed; inset:0; background:#000; color:#999;
+    font:14px/1.5 monospace; display:flex; align-items:center; justify-content:center;
+    z-index:10; white-space:pre; text-align:center;
+  }
+  #loading .err { color:#f66; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="canvas" class="emscripten" tabindex="0" width="640" height="480"
+    oncontextmenu="event.preventDefault()"></canvas></div>
+<script>
+  // Pin the drawing buffer at the game's fixed 640x480: Emscripten writes
+  // canvas.width/height during boot, and ANY write (even same-value) resets
+  // the buffer and destroys the WebGPU swap-chain texture mid-submit.
+  (function () {
+    var cv = document.getElementById('canvas');
+    Object.defineProperty(cv, 'width',  { get: function () { return 640; }, set: function () {} });
+    Object.defineProperty(cv, 'height', { get: function () { return 480; }, set: function () {} });
+  })();
+</script>
+<div id="loading">loading NORTHERNLIGHT…<span id="status"></span></div>
+<script type="module" src="./main.js"></script>
+<script src="../mobile-controls.js" defer></script>
+<script src="../home-button.js"></script>
+</body>
+</html>

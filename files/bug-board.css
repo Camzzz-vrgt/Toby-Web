@@ -1,0 +1,24 @@
+@font-face { font-family: Deltarune; src: url("/files/font.otf") format("opentype"); font-display: swap; }
+@font-face { font-family: "Monster Friend"; src: url("/files/monster-friend-fore.woff2") format("woff2"); font-display: swap; }
+:root { color-scheme: dark; --white: #fff; --dim: #a9a9b8; --faint: #5d5d70; --bg: #090910; --box: #000; --yellow: #ffff00; --red: #ff2b2b; --green: #38c969; --orange: #ff9500; --blue: #4aa8ff; }
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+html { background: var(--bg); }
+body { margin: 0; display: flex; flex-direction: column; min-height: 100vh; color: var(--white); background: var(--bg); font: 16px/1.5 Deltarune, monospace; letter-spacing: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, a, select { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 2px solid var(--white); background: #000; }
+header h1 { margin: 0; font: 32px/1 "Monster Friend", monospace; }
+header .grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--white); border-radius: 0; background: #000; color: var(--white); padding: 8px 16px; text-decoration: none; text-transform: uppercase; }
+.btn:hover:not(:disabled), .btn[aria-pressed="true"] { color: var(--yellow); border-color: var(--yellow); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.danger:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
+main { flex: 1; display: flex; flex-direction: column; padding: 32px 24px 48px; }
+.soul { width: 16px; height: 16px; flex: none; image-rendering: pixelated; }
+.muted { color: var(--dim); }
+.box { border: 2px solid var(--white); background: var(--box); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; padding: 12px 20px; border: 2px solid var(--white); background: #000; opacity: 0; transition: opacity .2s ease; pointer-events: none; }
+.toast.show { opacity: 1; }
+.toast.err { border-color: var(--red); color: var(--red); }

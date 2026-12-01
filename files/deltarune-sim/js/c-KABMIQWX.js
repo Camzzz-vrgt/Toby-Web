@@ -1,0 +1,16 @@
+import { a, b, c, d, e, f, g, h, i, j, k } from './c-V7HIBOZL.js';
+import './c-O567UJ4Y.js';
+import './c-QFDZPUX2.js';
+import './c-VWTE3AY2.js';
+import './c-PWNRTD7X.js';
+import './c-DTW63MWW.js';
+import './c-HUDNK55W.js';
+import './c-IKEEXWRQ.js';
+import './c-SUMRYW3E.js';
+import './c-3ELH3LBH.js';
+import './c-OYFOJ3BV.js';
+import './c-MYK6C3LF.js';
+import './c-ZQQWH6UG.js';
+import './c-PBMEVLU6.js';
+import './c-XSSGDLV7.js';
+export { k as FIGHTS, b as SOUNDS, a as SPRITES, d as obj_animation, h as obj_carrotthrower, f as obj_defeatanim, j as obj_rabbick_bush, i as obj_rabbick_enemy, g as obj_rabbitbullet, e as obj_spareanim, c as setupStats };

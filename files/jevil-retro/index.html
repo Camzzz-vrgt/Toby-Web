@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><script src="../home-button.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="icon.png"><title>Jevil Retro Recreation</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;height:100dvh;background:#000;overflow:hidden}
+#stage{position:fixed;inset:0}
+iframe{border:0;display:block;width:510px;height:288px;position:absolute;left:50%;top:50%;transform-origin:center;transform:translate(-50%,-50%) scale(var(--scale,1))}
+#stage:fullscreen{width:100vw;height:100vh}
+.port-credit{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:2147483647;opacity:.5;color:#fff;font-family:PortPixel,monospace;font-size:14px;pointer-events:none;user-select:none}
+#status{position:absolute;left:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:2147483647;color:#ffb0b0;font:12px monospace;display:none}
+</style></head><body><main id="stage"><iframe id="player" title="Jevil game" allow="autoplay; fullscreen; gamepad"></iframe><div class="port-credit">* Wrapper by MIMIC765/Sekta</div><div id="status" role="status"></div></main><script>
+(()=>{'use strict';const base=window.RETRO_NEO_BASE_URL||new URL('.',location.href).href;const player=document.getElementById('player'),stage=document.getElementById('stage'),status=document.getElementById('status');
+const pixelFont=new FontFace('PortPixel','url('+JSON.stringify(base+'port-pixel.ttf')+')');pixelFont.load().then(font=>document.fonts.add(font)).catch(()=>{});
+function fit(){player.style.setProperty('--scale',Math.min(stage.clientWidth/510,stage.clientHeight/288));}new ResizeObserver(fit).observe(stage);document.addEventListener('fullscreenchange',fit);fit();
+const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await stage.requestFullscreen();player.focus();player.contentWindow.postMessage({retroNeo:true,action:'focus'},'*');}catch(e){status.style.display='block';status.textContent=e.message;}};
+window.addEventListener('message',e=>{if(e.source!==player.contentWindow||!e.data?.retroNeo)return;const d=e.data;if(d.action==='fullscreen')toggleFullscreen();if(d.error){status.style.display='block';status.textContent=d.error;}});
+for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{if(e.target?.closest?.('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;if(!/^(?:Key[WASDZ]|Arrow(?:Up|Down|Left|Right)|Enter|F1|F4)$/.test(e.code))return;if(e.code==='F4'){if(type==='keydown'&&!e.repeat)toggleFullscreen();e.preventDefault();return;}player.contentWindow.postMessage({retroNeo:true,action:'key',type,key:{key:e.key,code:e.code,repeat:e.repeat,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey}},'*');e.preventDefault();});
+stage.addEventListener('pointerdown',()=>{player.focus();player.contentWindow.postMessage({retroNeo:true,action:'focus'},'*');});
+fetch(base+'runner.html').then(r=>{if(!r.ok)throw Error('Player download failed ('+r.status+')');return r.text()}).then(html=>{player.srcdoc=html.replace('__ASSET_BASE__',JSON.stringify(base));}).catch(e=>{status.style.display='block';status.textContent=e.message;});
+})();
+</script></body></html>

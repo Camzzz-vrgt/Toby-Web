@@ -1,0 +1,63 @@
+5.67,Got no time
+6.50,I got no time to live
+7.83,I got no time to live
+8.83,And I can't say good-bye
+10.50,And I'm re-gret-ting hav-ing me-mo-ries
+12.17,Of my friends who they used to be
+13.50,Be-side me be-fore they left me to die
+16,And I know this is
+17.17,I know this is the truth
+18.50,'Cause I've been star-ing at my death
+19.83,So ma-ny times
+21.17,These sca-ry mons-ters
+22,Roam-ing in the halls
+22.83,I wish I could just block the doors
+24.17,And stay in bed
+24.83,Un-til the clock will chime
+26.50,So my flash-light's on
+27.83,And stay up 'til dawn
+29.17,I got this head-ache
+30,And my life's on the line
+31.83,I felt like I won
+33.17,But I was-n't done
+34.50,The night-mare re-peats it-self
+35.83,Ev-ery time
+37.17,Got to keep my calm
+38.67,And ca-rry on
+39.83,Stay a-wake un-til the sun will shine
+42.50,But I'm not so strong
+43.83,And they're not gone
+45.17,They're still out there
+45.83,To take what's left of mine
+48.33
+69.67,Have this urge
+70.50,I have this urge to kill
+71.83,I have this urge to kill
+72.83,And show that I'm a-live
+74.50,I'm get-ting sick from these a-po-lo-gies
+76.17,From people with pri-o-ri-ties
+77.50,That their life ma-tters
+78.33,So much more than mine
+80,But I'm stu-tte-ring
+81.17,I'm stu-tte-ring a-gain
+82.50,No one will lis-ten
+83.33,And no one will un-der-stand
+85.17,Be-cause I'm cry-ing as much as I speak
+86.83,'Cause no one likes me when I shriek
+88.17,Want to go back to when it all be-gan
+90.50,So my flash-light's on
+91.83,And stay up 'til dawn
+93.17,I got this head-ache
+94,And my life's on the line
+95.83,I felt like I won
+97.17,But I was-n't done
+98.50,The night-mare re-peats it-self
+99.83,Ev-ery time
+101.17,Got to keep my calm
+102.67,And ca-rry on
+103.83,Stay a-wake un-til the sun will shine
+106.50,But I'm not so strong
+107.83,And they're not gone
+109.17,They're still out there
+109.83,To take what's left of mine
+112.33
