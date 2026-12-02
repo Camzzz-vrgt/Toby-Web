@@ -31,7 +31,17 @@ html = html.replace(
 //    (Navigation would render jsDelivr's text/plain instead of running the page.)
 //    The replacement body lives verbatim in lrp-body.txt — it contains regexes
 //    and an escaped </script> that must not pass through a JS string literal.
-const remoteBody = fs.readFileSync(path.join(__dirname, "lrp-body.txt"), "utf8").replace(/\r\n/g, "\n").trimEnd();
+// Files over jsDelivr cap go to the githack fallback preemptively (XHR cannot retry).
+const oversize = [];
+(function scan(dir, rel) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const r = rel ? rel + "/" + e.name : e.name;
+    if (e.isDirectory()) scan(path.join(dir, e.name), r);
+    else if (e.isFile() && fs.statSync(path.join(dir, e.name)).size > 19 * 1024 * 1024) oversize.push(r);
+  }
+})(path.join(ROOT, "files"), "");
+console.log("oversize files:", oversize.length);
+const remoteBody = fs.readFileSync(path.join(__dirname, "lrp-body.txt"), "utf8").replace(/\r\n/g, "\n").trimEnd().replace("__OVERSIZE_LIST__", JSON.stringify(oversize))
 
 html = html.replace(
   "    async function loadRemotePage(url) {",
