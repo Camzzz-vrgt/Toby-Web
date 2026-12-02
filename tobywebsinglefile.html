@@ -8039,7 +8039,7 @@
         // Pages that need cross-origin isolation (SharedArrayBuffer, WASM
         // threads) only work as a real top-level document behind their
         // coi-serviceworker — send them to the live site instead of inlining.
-        if (/coi-serviceworker|crossOriginIsolated|GODOT_THREADS_ENABLED|SharedArrayBuffer/.test(html)) {
+        if (/coi-serviceworker|crossOriginIsolated|GODOT_THREADS_ENABLED|SharedArrayBuffer|SINGLEFILE_STANDALONE/.test(html)) {
           const liveUrl = fetchUrl !== pageUrl ? fetchUrl
             : pageUrl.indexOf(FILES_BASE) === 0
               ? "https://toby.booksforschool.online/files/" + pageUrl.slice(FILES_BASE.length)
