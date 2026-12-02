@@ -8000,7 +8000,7 @@
           const idx = pageUrl.indexOf("files/");
           if (idx !== -1) {
             try {
-              const sameOrigin = new URL(pageUrl.slice(idx), location.href).href;
+              const sameOrigin = new URL("/" + pageUrl.slice(idx), location.origin).href;
               const probe = await fetch(sameOrigin, { method: "HEAD" });
               if (probe.ok) fetchUrl = sameOrigin;
             } catch {}
@@ -8044,7 +8044,7 @@
             : pageUrl.indexOf(FILES_BASE) === 0
               ? "https://toby.booksforschool.online/files/" + pageUrl.slice(FILES_BASE.length)
               : pageUrl;
-          loadRemotePage(liveUrl);
+          window.location.href = liveUrl;
           return;
         }
         const pageBase = assetBaseOverride
