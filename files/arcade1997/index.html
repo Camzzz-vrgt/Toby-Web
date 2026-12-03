@@ -103,9 +103,8 @@ if (typeof crossOriginIsolated !== "undefined" && !crossOriginIsolated && !sessi
 }
 </script>
 <script src="../runner-coi.js"></script>
-<script src="coi-serviceworker.js"></script>
 <script src="../gm-parts-bridge.js"></script>
-<script>TobyPartBridge({ "index.pck": ["index.pck.part000", "index.pck.part001", "index.pck.part002", "index.pck.part003", "index.pck.part004"], "index.wasm": ["index.wasm.part000", "index.wasm.part001", "index.wasm.part002"], "index.side.wasm": ["index.wasm.part000", "index.wasm.part001", "index.wasm.part002"] });</script>
+<script>TobyPartBridge({ "index.pck": ["index.pck.part000", "index.pck.part001", "index.pck.part002", "index.pck.part003", "index.pck.part004"], "index.side.wasm": ["index.wasm.part000", "index.wasm.part001", "index.wasm.part002"] });</script>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -124,8 +123,8 @@ if (typeof crossOriginIsolated !== "undefined" && !crossOriginIsolated && !sessi
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":84874148,"index.wasm":41848195},"focusCanvas":true,"gdextensionLibs":[]};
-const GODOT_THREADS_ENABLED = true;
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":84874148,"index.wasm":43699190},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
