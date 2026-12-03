@@ -3,11 +3,16 @@
 var Module = null, keyDownPtr = 0, keyUpPtr = 0, keyCount = 0;
 
 function mkdirP(FS, path) {
-  var parts = path.split("/"), cur = "";
+  // WASMFS exposes createPath(parent, path) rather than mkdir.
+  var parts = path.split("/").filter(function (p) { return !!p; });
+  var cur = "";
   for (var i = 0; i < parts.length; i++) {
-    if (!parts[i]) continue;
-    cur += "/" + parts[i];
-    try { FS.mkdir(cur); } catch (e) {}
+    var parent = cur || "/";
+    cur = cur + "/" + parts[i];
+    try {
+      if (typeof FS.createPath === "function") FS.createPath(parent, parts[i], true, true);
+      else if (typeof FS.mkdir === "function") FS.mkdir(cur);
+    } catch (e) {}
   }
 }
 
@@ -16,9 +21,34 @@ function writeMem(FS, path, data) {
   var dir = path.slice(0, path.lastIndexOf("/"));
   var name = path.slice(path.lastIndexOf("/") + 1);
   if (typeof FS.writeFile === "function") { FS.writeFile(path, data); return; }
-  if (typeof FS.createDataFile === "function") { FS.createDataFile(dir, name, data, true, true); return; }
+  if (typeof FS.createDataFile === "function") {
+    try { FS.createDataFile(dir, name, data, true, true); return; }
+    catch (e) {
+      try { if (typeof FS.unlink === "function") FS.unlink(path); } catch (e2) {}
+      FS.createDataFile(dir, name, data, true, true); return;
+    }
+  }
   var stream = FS.open(path, "w");
   throw new Error("no usable FS write api");
+}
+
+// postMessage-fed audio pump — same design as the host-architecture worker:
+// pull mixed PCM from the wasm, transfer to main, consume-reports throttle.
+var AUDIO_CHUNK_FRAMES = 512;
+var AUDIO_TARGET_BUFFERED = 6144;
+var audioScratch = 0, audioSent = 0, audioConsumed = 0, audioTimer = 0;
+
+function pumpAudio() {
+  if (!audioScratch || !Module) return;
+  var guard = 0;
+  while (audioSent - audioConsumed < AUDIO_TARGET_BUFFERED && guard < 32) {
+    Module._pullAudioFrames(audioScratch, AUDIO_CHUNK_FRAMES);
+    var copy = Module.HEAPF32.slice(audioScratch >> 2, (audioScratch >> 2) + AUDIO_CHUNK_FRAMES * 2);
+    audioSent += AUDIO_CHUNK_FRAMES;
+    postMessage({ type: 'pcm', buffer: copy.buffer }, [copy.buffer]);
+    guard += 1;
+  }
+  audioTimer = setTimeout(pumpAudio, 5);
 }
 
 onmessage = async function (e) {
@@ -30,11 +60,11 @@ onmessage = async function (e) {
       Module = await initModule({
         locateFile: function (p) { return msg.assetBase + p; },
         noInitialRun: true,
-        print: function () {}, printErr: function () {}
+        print: function () { var a = Array.prototype.slice.call(arguments); postMessage({ type: "wlog", args: a.map(String) }); },
+        printErr: function () { var a = Array.prototype.slice.call(arguments); postMessage({ type: "werr", args: a.map(String) }); }
       });
       var FS = Module.FS;
-      mkdirP(FS, "/butterscotch/games/" + msg.gameId);
-      mkdirP(FS, "/butterscotch/saves/" + msg.gameId);
+      // flat layout at fs root: wasm mkdirs its own saves dir, parents never needed
       var total = 0, bufs = [];
       for (var i = 0; i < msg.dataParts.length; i++) {
         var r = await fetch(msg.assetBase + msg.dataParts[i]);
@@ -46,13 +76,13 @@ onmessage = async function (e) {
       }
       var data = new Uint8Array(total), off = 0;
       for (var j = 0; j < bufs.length; j++) { data.set(bufs[j], off); off += bufs[j].length; bufs[j] = null; }
-      writeMem(FS, "/butterscotch/games/" + msg.gameId + "/data.win", data);
+      writeMem(FS, "/data.win", data);
       for (var k = 0; k < msg.audioFiles.length; k++) {
         var af = msg.audioFiles[k];
         var rr = await fetch(msg.assetBase + af.source);
         if (!rr.ok) { postMessage({ type: "audioSkip", file: af.source }); continue; }
         var ab = await rr.arrayBuffer();
-        writeMem(FS, "/butterscotch/games/" + msg.gameId + "/" + af.target, new Uint8Array(ab));
+        writeMem(FS, "/" + af.target, new Uint8Array(ab));
       }
       postMessage({ type: "ready" });
     } catch (err) {
@@ -66,6 +96,21 @@ onmessage = async function (e) {
       if (msg.canvas) {
         msg.canvas.style = {};
         Module.canvas = msg.canvas;
+        // emscripten's findCanvasEventTarget falls through to document.querySelector,
+        // which does not exist inside a worker. Provide a minimal fake that resolves
+        // the canvas selector the runtime uses.
+        var heldCanvas = msg.canvas;
+        if (typeof document === "undefined") {
+          self.document = {
+            querySelector: function (sel) { return sel === "#canvas" || sel === "canvas" ? heldCanvas : null; },
+            querySelectorAll: function () { return []; },
+            getElementById: function () { return null; },
+            addEventListener: function () {},
+            removeEventListener: function () {},
+            hidden: false,
+            body: null
+          };
+        }
       }
       keyDownPtr = Module._getKeyDownPtr();
       keyUpPtr = Module._getKeyUpPtr();
@@ -73,7 +118,7 @@ onmessage = async function (e) {
       Module._setCanvasSize(msg.w || 640, msg.h || 480);
       postMessage({ type: "startedRunner" });
       Module.ccall("startRunner", null, ["string", "string"],
-        ["/butterscotch/games/" + msg.gameId + "/data.win", "/butterscotch/saves/" + msg.gameId + "/"]);
+        ["/data.win", "/saves/" + msg.gameId + "/"], { async: true });
     } catch (err) {
       postMessage({ type: "runnerError", error: String(err && err.stack || err) });
     }
@@ -86,5 +131,13 @@ onmessage = async function (e) {
     Module._setMouseButton(msg.button, msg.down);
   } else if (msg.type === "canvasSize") {
     Module._setCanvasSize(msg.w, msg.h);
+  } else if (msg.type === "audioInit") {
+    if (!audioScratch && Module._setAudioSampleRate) {
+      Module._setAudioSampleRate(msg.sampleRate);
+      audioScratch = Module._malloc(AUDIO_CHUNK_FRAMES * 2 * Float32Array.BYTES_PER_ELEMENT);
+      if (!audioTimer) pumpAudio();
+    }
+  } else if (msg.type === "audioConsumed") {
+    audioConsumed = msg.frames;
   }
 };

@@ -63,7 +63,11 @@
     worker = new Worker("worker.js");
     worker.addEventListener("message", (event) => {
       const message = event.data || {};
-      if (message.type === "progress") {
+      if (message.type === "werr") {
+        console.error("[worker]", ...message.args);
+      } else if (message.type === "wlog") {
+        console.log("[worker]", ...message.args);
+      } else if (message.type === "progress") {
         setStatus(`Installing game data (${message.index}/${message.of})...`, message.index, message.of);
       } else if (message.type === "ready") {
         setStatus("Ready. Click start.", 1, 1);
@@ -71,6 +75,9 @@
         startButton.hidden = false;
         startButton.disabled = false;
       } else if (message.type === "startedRunner") {
+        if (window.butterscotchAudioStart) {
+          window.butterscotchAudioStart(worker, new URL("../butterscotch-audio-worklet.js", document.baseURI).href);
+        }
         loading.hidden = true;
         canvas.focus();
       } else if (message.type === "windowTitle" && message.title) {

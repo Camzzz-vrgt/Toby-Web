@@ -23,6 +23,8 @@ async function startGame() {
   setStatus("Starting the Undertale runner...", 1, 1);
   const host = await startButterscotch({
     canvas,
+    manifestUrl: "install-manifest.json",
+    onProgress: (index, of) => setStatus("Downloading game files...", index, of),
     gamePath: "/butterscotch/games/c-undertale/data.win",
     savePath: "/butterscotch/saves/c-undertale",
     workerUrl: new URL("runner-worker.js", import.meta.url),
@@ -42,14 +44,10 @@ async function startGame() {
 
 async function boot() {
   await ensureRunnerIsolation();
-  if (!window.crossOriginIsolated || typeof SharedArrayBuffer === "undefined") {
-    throw new Error("The runner needs cross-origin isolation. Reload once; if this remains, use Toby Web through HTTPS or start-local.bat.");
-  }
   if (!HTMLCanvasElement.prototype.transferControlToOffscreen) {
     throw new Error("This browser does not support OffscreenCanvas, which this Undertale runner requires.");
   }
 
-  await window.TobyGameMakerInstaller.install("install-manifest.json", setStatus);
   setStatus("Ready. Click start to enable game audio.", 1, 1);
   startButton.hidden = false;
   startButton.addEventListener("click", () => startGame().catch(showError), { once: true });
