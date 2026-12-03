@@ -81,6 +81,10 @@
       } else if (message.type === "runnerExit") {
         loading.hidden = false;
         setStatus("The game closed. Refresh the page to restart it.", 1, 1);
+      } else if (message.type === "saveWrite") {
+        if (window.TobyButterscotchSaves) window.TobyButterscotchSaves.write(GAME_ID, message.path, message.data);
+      } else if (message.type === "saveDelete") {
+        if (window.TobyButterscotchSaves) window.TobyButterscotchSaves.remove(GAME_ID, message.path);
       } else if (message.type === "bootError" || message.type === "runnerError") {
         showError(new Error(message.error || "The runner failed."));
       }
@@ -91,13 +95,18 @@
 
     const rawBase = document.baseURI;
     const base = rawBase.slice(0, rawBase.lastIndexOf("/") + 1);
+    let savedFiles = {};
+    if (window.TobyButterscotchSaves) {
+      try { savedFiles = await window.TobyButterscotchSaves.loadAll(GAME_ID); } catch (e) {}
+    }
     worker.postMessage({
       type: "boot",
       gameId: GAME_ID,
       assetBase: base,
       mjsUrl: new URL("butterscotch.mjs", base).href,
       dataParts: DATA_PARTS,
-      audioFiles: allAudio
+      audioFiles: allAudio,
+      saves: savedFiles
     });
 
     attachInput();

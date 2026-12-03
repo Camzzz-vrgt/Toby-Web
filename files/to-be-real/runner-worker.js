@@ -13,6 +13,41 @@ self.addEventListener("unhandledrejection", event => {
   self.postMessage({ type: "error", message: "unhandledrejection: " + (event.reason && (event.reason.stack || event.reason.message) || event.reason) });
 });
 
+// Save persistence bridge: the wasm calls these (via EM_JS) whenever a save
+// file is finished writing. Forward to the main thread for IDB/localStorage.
+self.butterscotchSaveWrite = function (path, bytes) {
+  try {
+    const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    self.postMessage({ type: "saveWrite", path, data: copy.buffer }, [copy.buffer]);
+  } catch (e) {}
+};
+self.butterscotchSaveDelete = function (path) {
+  try { self.postMessage({ type: "saveDelete", path }); } catch (e) {}
+};
+
+let pendingSaves = null;
+
+function restoreSaves() {
+  if (!pendingSaves || !module || !module.FS) return;
+  const FS = module.FS;
+  for (const fullPath of Object.keys(pendingSaves)) {
+    try {
+      const parts = fullPath.split("/").filter(Boolean);
+      let cur = "";
+      for (let i = 0; i < parts.length - 1; i++) {
+        const parent = cur || "/";
+        cur = cur + "/" + parts[i];
+        try { if (typeof FS.createPath === "function") FS.createPath(parent, parts[i]); } catch (e) {}
+        try { if (typeof FS.mkdir === "function") FS.mkdir(cur); } catch (e) {}
+      }
+      writeMem(FS, fullPath, new Uint8Array(pendingSaves[fullPath]));
+    } catch (e) {
+      self.postMessage({ type: "errorLog", args: ["save restore failed for " + fullPath + ": " + (e && e.message)] });
+    }
+  }
+  pendingSaves = null;
+}
+
 function sendError(error) {
   self.postMessage({
     type: "error",
@@ -114,6 +149,7 @@ self.addEventListener("message", async event => {
   const message = event.data;
   if (message.type === "boot") {
     workerBase = message.workerBase || workerBase;
+    if (message.saves) pendingSaves = message.saves;
     if (!initialized) initialized = initialize().catch(sendError);
     return;
   }
@@ -176,6 +212,7 @@ self.addEventListener("message", async event => {
       }
       self.postMessage({ type: "started" });
       // flat layout: game at /data.win, saves dir created by the wasm itself
+      restoreSaves();
       module.ccall(
         "startRunner",
         null,

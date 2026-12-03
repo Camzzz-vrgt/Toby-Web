@@ -51,6 +51,37 @@ function pumpAudio() {
   audioTimer = setTimeout(pumpAudio, 5);
 }
 
+// Save persistence bridge: forwards finished save writes to the main thread.
+self.butterscotchSaveWrite = function (path, bytes) {
+  try {
+    var copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    postMessage({ type: "saveWrite", path: path, data: copy.buffer }, [copy.buffer]);
+  } catch (e) {}
+};
+self.butterscotchSaveDelete = function (path) {
+  try { postMessage({ type: "saveDelete", path: path }); } catch (e) {}
+};
+var pendingSaves = null;
+function restoreSaves(FS) {
+  if (!pendingSaves || !FS) return;
+  for (var fullPath of Object.keys(pendingSaves)) {
+    try {
+      var parts = fullPath.split("/").filter(Boolean);
+      var cur = "";
+      for (var i = 0; i < parts.length - 1; i++) {
+        var parent = cur || "/";
+        cur = cur + "/" + parts[i];
+        try { if (typeof FS.createPath === "function") FS.createPath(parent, parts[i]); } catch (e) {}
+        try { if (typeof FS.mkdir === "function") FS.mkdir(cur); } catch (e) {}
+      }
+      writeMem(FS, fullPath, new Uint8Array(pendingSaves[fullPath]));
+    } catch (e) {
+      postMessage({ type: "werr", args: ["save restore failed for " + fullPath + ": " + (e && e.message)] });
+    }
+  }
+  pendingSaves = null;
+}
+
 onmessage = async function (e) {
   var msg = e.data || {};
   if (msg.type === "boot") {
@@ -62,6 +93,7 @@ onmessage = async function (e) {
         noInitialRun: true,
         print: function () {}, printErr: function () {}
       });
+      if (msg.saves) pendingSaves = msg.saves;
       var FS = Module.FS;
       // flat layout at fs root: wasm mkdirs its own saves dir, parents never needed
       var total = 0, bufs = [];
@@ -116,6 +148,7 @@ onmessage = async function (e) {
       keyCount = Module._getKeyCount();
       Module._setCanvasSize(msg.w || 640, msg.h || 480);
       postMessage({ type: "startedRunner" });
+      restoreSaves(Module.FS);
       Module.ccall("startRunner", null, ["string", "string"],
         ["/data.win", "/saves/" + msg.gameId + "/"], { async: true });
     } catch (err) {

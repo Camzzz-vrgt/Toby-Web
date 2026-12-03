@@ -124,7 +124,13 @@ export async function startButterscotch({ canvas, gamePath, savePath, releaseDel
   const worker = new Worker(workerUrl ?? new URL("./butterscotch-runner-worker.js", import.meta.url));
   const opts = arguments[0] || {};
   const workerBaseHref = workerUrl ? workerUrl.href || String(workerUrl) : new URL("./butterscotch-runner-worker.js", import.meta.url).href;
-  worker.postMessage({ type: "boot", workerBase: workerBaseHref });
+  // Save persistence: namespace per game folder, restore into MEMFS at boot.
+  const saveNs = (workerBaseHref.match(/files\/([^/]+)\//) || [])[1] || workerBaseHref;
+  let savedFiles = {};
+  if (window.TobyButterscotchSaves) {
+    try { savedFiles = await window.TobyButterscotchSaves.loadAll(saveNs); } catch (e) {}
+  }
+  worker.postMessage({ type: "boot", workerBase: workerBaseHref, saves: savedFiles });
   worker.addEventListener("message", event => {
     if (event.data.type === "log") console.log(...event.data.args);
     if (event.data.type === "errorLog") console.error(...event.data.args);
@@ -132,6 +138,12 @@ export async function startButterscotch({ canvas, gamePath, savePath, releaseDel
     if (event.data.type === "error") console.error("[worker-error]", event.data.message);
     if (event.data.type === "installProgress" && typeof opts.onProgress === "function") {
       opts.onProgress(event.data.index, event.data.of);
+    }
+    if (event.data.type === "saveWrite" && window.TobyButterscotchSaves) {
+      window.TobyButterscotchSaves.write(saveNs, event.data.path, event.data.data);
+    }
+    if (event.data.type === "saveDelete" && window.TobyButterscotchSaves) {
+      window.TobyButterscotchSaves.remove(saveNs, event.data.path);
     }
   });
   window.__bsRequestDump = () => worker.postMessage({ type: "dumpState" });
