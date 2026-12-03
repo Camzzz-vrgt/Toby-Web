@@ -2,7 +2,7 @@
   "use strict";
 
   const GAME_ID = "deltatale";
-  const DATA_PARTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const DATA_PARTS = ["data.win.part1", "data.win.part2", "data.win.part3", "data.win.part4", "data.win.part5", "data.win.part6", "data.win.part7", "data.win.part8", "data.win.part9", "data.win.part10"];
   const LOCAL_AUDIO = [];
 
   const canvas = document.getElementById("game");

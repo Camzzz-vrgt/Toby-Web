@@ -2,7 +2,7 @@
   "use strict";
 
   const GAME_ID = "undertale-last-breath";
-  const DATA_PARTS = ["data.win"];
+  const DATA_PARTS = ["data.win.part1"];
   const LOCAL_AUDIO = [];
 
   const canvas = document.getElementById("game");

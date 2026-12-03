@@ -2,7 +2,7 @@
   "use strict";
 
   const GAME_ID = "undertale-gaster-blaster";
-  const DATA_PARTS = ["data.win"];
+  const DATA_PARTS = ["data.win.part1", "data.win.part2", "data.win.part3", "data.win.part4", "data.win.part5"];
   const LOCAL_AUDIO = [];
 
   const canvas = document.getElementById("game");

@@ -2,7 +2,7 @@
   "use strict";
 
   const GAME_ID = "undertale-roaring-knight";
-  const DATA_PARTS = [1, 2, 3, 4, 5];
+  const DATA_PARTS = ["data.win.part1", "data.win.part2", "data.win.part3", "data.win.part4", "data.win.part5"];
   const LOCAL_AUDIO = ["abc_123_a.ogg", "mus_a2.ogg"];
 
   const canvas = document.getElementById("game");
