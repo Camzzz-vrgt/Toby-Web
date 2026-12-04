@@ -2,6 +2,18 @@
 <html lang="en-us">
   <head>
   <script src="../music-bridge.js"></script>
+  <script>
+    // Threaded GameMaker wasm needs real shared memory, but hosts without
+    // cross-origin isolation hide the SharedArrayBuffer global. The constructor
+    // itself still works - restore it from a wasm shared-memory prototype.
+    try {
+      if (typeof window.SharedArrayBuffer === "undefined") {
+        window.SharedArrayBuffer = Object.getPrototypeOf(
+          new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer
+        ).constructor;
+      }
+    } catch (e) {}
+  </script>
     <base id="game-asset-base" href="./">
 
     <script>
