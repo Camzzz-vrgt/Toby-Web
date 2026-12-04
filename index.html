@@ -8054,7 +8054,10 @@
       const pageName = url.slice(url.lastIndexOf("/") + 1);
       const liveUrl = "https://site.tobyweb.online/" + pageName;
       if (location.protocol === "file:") {
-        window.location.assign(liveUrl);
+        // Inline like a game page: in the single-file the passed URL is
+        // relative, so fetch resolves it against the CDN base tag - which is
+        // the only cross-origin source that sends CORS headers on file://.
+        loadRemotePage(url);
         return;
       }
       const sameOrigin = new URL(pageName, location.href).href;
