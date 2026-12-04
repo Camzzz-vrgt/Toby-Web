@@ -87,7 +87,25 @@ class Main {
     }
 
     onScriptError(e) {
-        this.printError("Failed to load", e.target._url);
+        // CDN delivery of large libs occasionally fails mid-stream even when
+        // the response head was 200. Retry the failed script a few times
+        // before giving up; execution order is preserved because these libs
+        // are only consumed after all scripts load.
+        const failed = e.target;
+        failed._retries = (failed._retries || 0) + 1;
+        if (failed._retries <= 4) {
+            setTimeout(() => {
+                const script = document.createElement("script");
+                script.type = "text/javascript";
+                script.src = failed._url;
+                script.async = false;
+                script.onload = this.onScriptLoad.bind(this);
+                script.onerror = ev => this.onScriptError({ target: failed });
+                document.body.appendChild(script);
+            }, 400 * failed._retries);
+        } else {
+            this.printError("Failed to load", failed._url);
+        }
     }
 
     printError(name, message) {

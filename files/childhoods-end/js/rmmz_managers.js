@@ -3083,14 +3083,33 @@ PluginManager.setParameters = function(name, parameters) {
 
 PluginManager.loadScript = function(filename) {
     const url = this.makeUrl(filename);
+    const self = this;
+    const attach = script => {
+        script.type = "text/javascript";
+        script.src = url;
+        script.async = false;
+        script.defer = true;
+        script._url = url;
+        document.body.appendChild(script);
+    };
     const script = document.createElement("script");
-    script.type = "text/javascript";
-    script.src = url;
-    script.async = false;
-    script.defer = true;
-    script.onerror = this.onError.bind(this);
-    script._url = url;
-    document.body.appendChild(script);
+    script._retries = 0;
+    script.onerror = function() {
+        // Same mid-stream CDN flake hardening as the core loader: retry the
+        // plugin script a few times before surfacing the error.
+        this._retries += 1;
+        if (this._retries <= 4) {
+            setTimeout(() => {
+                const clone = document.createElement("script");
+                clone._retries = this._retries;
+                clone.onerror = this.onerror;
+                attach(clone);
+            }, 400 * this._retries);
+        } else {
+            self.onError({ target: this });
+        }
+    };
+    attach(script);
 };
 
 PluginManager.onError = function(e) {
