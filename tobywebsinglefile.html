@@ -4343,8 +4343,8 @@
   <button class="settings-toggle sound-target" onclick="openSettings()" aria-label="Settings">
     <img src="files/settings-icon.png" alt="">
   </button>
-  <a class="dmca-link sound-target" href="dmca.html">DMCA</a>
-  <a class="dmca-link bug-link sound-target" href="report-bug.html">BUG REPORTING</a>
+  <a class="dmca-link sound-target" href="javascript:void(0)" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'dmca.html');return false">DMCA</a>
+  <a class="dmca-link bug-link sound-target" href="javascript:void(0)" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'report-bug.html');return false">BUG REPORTING</a>
 
   <input type="file" id="importData" onchange="loadData(event)">
   <input type="file" id="siteImportData" onchange="loadWholeSiteData(event)">
@@ -4357,7 +4357,7 @@
       <p>Music managed by Materia Music has been removed from Toby Web. Some games may be quieter until you add your own legally obtained copies to the Music Library. A few tracks have fan-made replacements.</p>
       <p>Your files stay in this browser and are never uploaded to us.</p>
       <div class="notice-actions">
-        <a class="pixel-button sound-target" href="music.html">Add my music</a>
+        <a class="pixel-button sound-target" href="javascript:void(0)" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'music.html');return false">Add my music</a>
         <span class="notice-wait" id="music-notice-wait" aria-live="polite">Close in 5s</span>
         <button class="pixel-button notice-dismiss sound-target" type="button" hidden aria-label="Close music notice" onclick="closeMusicNotice()">X</button>
       </div>
@@ -4397,10 +4397,10 @@
           <a class="brand-link discord-link sound-target" href="#" data-vu="aHR0cHM6Ly9kaXNjb3JkLmdnL1JqcHp6UlhObjY=" target="_blank" rel="noopener noreferrer" title="Join the Toby Web Discord">
             <img src="files/discord-icon.png" alt="Discord">
           </a>
-          <a class="brand-link theme-page-link sound-target" href="https://site.tobyweb.online/themes.html" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'themes.html');return false" title="Themes" aria-label="Open themes">
+          <a class="brand-link theme-page-link sound-target" href="javascript:void(0)" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'themes.html');return false" title="Themes" aria-label="Open themes">
             <img src="files/theme-page-icon.png" alt="">
           </a>
-          <a class="brand-link music-link sound-target" href="music.html" title="Music Library" aria-label="Open music library">
+          <a class="brand-link music-link sound-target" href="javascript:void(0)" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'music.html');return false" title="Music Library" aria-label="Open music library">
             <img src="files/music-icon.png" alt="">
           </a>
           <div id="online-presence" class="online-presence" title="People currently using Toby Web" aria-live="polite">
@@ -6396,7 +6396,7 @@
       </div>
             <div class="settings-section">
               <div class="settings-label">Themes</div>
-              <a class="pixel-button sound-target" href="https://site.tobyweb.online/themes.html" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'themes.html');return false">Explore Themes</a>
+              <a class="pixel-button sound-target" href="javascript:void(0)" onclick="loadStandalonePage(FILES_BASE.replace(/files/$/,'')+'themes.html');return false">Explore Themes</a>
             </div>
           </div>
         </section>
@@ -8125,7 +8125,7 @@
       const pageName = url.slice(url.lastIndexOf("/") + 1);
       const liveUrl = "https://site.tobyweb.online/" + pageName;
       if (location.protocol === "file:") {
-        window.open(liveUrl, "_blank");
+        loadRemotePage(liveUrl);
         return;
       }
       const sameOrigin = new URL(pageName, location.href).href;

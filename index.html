@@ -8054,7 +8054,7 @@
       const pageName = url.slice(url.lastIndexOf("/") + 1);
       const liveUrl = "https://site.tobyweb.online/" + pageName;
       if (location.protocol === "file:") {
-        window.open(liveUrl, "_blank");
+        window.location.assign(liveUrl);
         return;
       }
       const sameOrigin = new URL(pageName, location.href).href;
