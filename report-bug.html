@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report a Bug - Toby Web</title>
+<link rel="icon" href="/files/favicon.png" type="image/png">
+<link rel="stylesheet" href="/files/bug-board.css">
+<style>
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; max-width: 1400px; width: 100%; margin: 0 auto; }
+  form { padding: 32px; display: grid; gap: 24px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .field { display: grid; gap: 8px; min-width: 0; }
+  .field > label, .field > .label { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+  .field > label .soul, .field > .label .soul { visibility: hidden; }
+  .field:focus-within > label, .field:focus-within > .label { color: var(--white); }
+  .field:focus-within > label .soul, .field:focus-within > .label .soul { visibility: visible; }
+  .req { color: var(--yellow); }
+  input[type="text"], textarea { width: 100%; min-width: 0; padding: 12px; border: 2px solid var(--white); border-radius: 0; background: #000; }
+  input[type="text"]:focus, textarea:focus { border-color: var(--yellow); outline: none; }
+  textarea { resize: vertical; min-height: 132px; line-height: 1.5; }
+  .kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .kinds input { position: absolute; opacity: 0; pointer-events: none; }
+  .kinds label { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 2px solid var(--faint); color: var(--dim); cursor: pointer; }
+  .kinds label .soul { visibility: hidden; }
+  .kinds label:hover { border-color: var(--white); color: var(--white); }
+  .kinds input:checked + label { border-color: var(--yellow); color: var(--yellow); }
+  .kinds input:checked + label .soul { visibility: visible; }
+  .kinds input:focus-visible + label { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  .env { font-size: 13px; color: var(--faint); overflow-wrap: anywhere; }
+  .actions { display: flex; align-items: center; gap: 16px; }
+  .actions .btn { padding: 12px 24px; }
+  #form-error { color: var(--red); min-height: 24px; }
+  aside { display: grid; gap: 24px; position: sticky; top: 96px; }
+  .dialog { padding: 24px; display: grid; gap: 12px; }
+  .dialog h2 { margin: 0; font: 22px/1.2 "Monster Friend", monospace; }
+  .dialog p { margin: 0; }
+  .dialog ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .dialog li { display: grid; grid-template-columns: 16px 1fr; gap: 12px; align-items: start; }
+  .dialog li::before { content: "*"; color: var(--white); }
+  .fixed { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; max-height: 300px; overflow-y: auto; }
+  .dialog .fixed li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
+  .dialog .fixed li::before { content: "*"; color: var(--green); }
+  .fixed .what { overflow-wrap: anywhere; }
+  .fixed time { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fixed small { grid-column: 2 / -1; color: var(--dim); font-size: 13px; }
+  .done { display: none; padding: 48px 32px; text-align: center; }
+  .done.show { display: grid; gap: 24px; justify-items: center; }
+  .done .soul { width: 48px; height: 48px; }
+  .done p { margin: 0; font-size: 22px; }
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; }
+    aside { position: static; }
+    .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    form { padding: 20px; }
+    .row2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="soul" viewBox="0 0 7 6"><path fill="#ff0000" shape-rendering="crispEdges" d="M1 0h2v1h1V0h2v1h1v2h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1H0V1h1z"/></symbol></svg>
+<header>
+  <a class="btn" href="/index.html">Back</a>
+  <h1>Report a Bug</h1>
+  <span class="grow"></span>
+  <a class="btn" href="/dmca.html">DMCA</a>
+</header>
+<main>
+  <section class="box">
+    <form id="bug-form" novalidate>
+      <div class="row2">
+        <div class="field">
+          <label for="bug-title"><svg class="soul"><use href="#soul"/></svg>What broke <span class="req">*</span></label>
+          <input id="bug-title" type="text" maxlength="120" placeholder="Black screen after the title" required>
+        </div>
+        <div class="field">
+          <label for="bug-game"><svg class="soul"><use href="#soul"/></svg>Game or page <span class="req">*</span></label>
+          <input id="bug-game" type="text" maxlength="80" placeholder="Chapter 4, Themes page, launcher" required>
+        </div>
+      </div>
+      <div class="field" role="radiogroup" aria-labelledby="kind-label">
+        <span class="label" id="kind-label"><svg class="soul"><use href="#soul"/></svg>Kind of bug</span>
+        <div class="kinds">
+          <input type="radio" name="kind" id="k-crash" value="crash" checked><label for="k-crash"><svg class="soul"><use href="#soul"/></svg>Crash</label>
+          <input type="radio" name="kind" id="k-load" value="wont-load"><label for="k-load"><svg class="soul"><use href="#soul"/></svg>Won't load</label>
+          <input type="radio" name="kind" id="k-audio" value="audio"><label for="k-audio"><svg class="soul"><use href="#soul"/></svg>Audio</label>
+          <input type="radio" name="kind" id="k-visual" value="visual"><label for="k-visual"><svg class="soul"><use href="#soul"/></svg>Visual</label>
+          <input type="radio" name="kind" id="k-controls" value="controls"><label for="k-controls"><svg class="soul"><use href="#soul"/></svg>Controls</label>
+          <input type="radio" name="kind" id="k-saves" value="saves"><label for="k-saves"><svg class="soul"><use href="#soul"/></svg>Saves</label>
+          <input type="radio" name="kind" id="k-site" value="site"><label for="k-site"><svg class="soul"><use href="#soul"/></svg>Website</label>
+          <input type="radio" name="kind" id="k-other" value="other"><label for="k-other"><svg class="soul"><use href="#soul"/></svg>Other</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="bug-desc"><svg class="soul"><use href="#soul"/></svg>What happened <span class="req">*</span></label>
+        <textarea id="bug-desc" maxlength="4000" placeholder="What you expected, what you got instead, and any error text on screen" required></textarea>
+      </div>
+      <div class="field">
+        <label for="bug-steps"><svg class="soul"><use href="#soul"/></svg>How to make it happen again</label>
+        <textarea id="bug-steps" maxlength="3000" placeholder="1. Open Chapter 4&#10;2. Load file 1&#10;3. Walk left out of Kris's room"></textarea>
+      </div>
+      <div class="field">
+        <label for="bug-contact"><svg class="soul"><use href="#soul"/></svg>Discord name, if you want a reply</label>
+        <input id="bug-contact" type="text" maxlength="100" placeholder="Optional">
+      </div>
+      <p class="env" id="bug-env"></p>
+      <div class="actions">
+        <button class="btn" type="submit" id="bug-submit">Send report</button>
+        <span id="form-error" role="alert"></span>
+      </div>
+    </form>
+    <div class="done" id="bug-done" aria-live="polite">
+      <svg class="soul"><use href="#soul"/></svg>
+      <p>* Your report was sent to Camzzz.</p>
+      <p class="muted">* You feel a little more determined.</p>
+      <div class="actions"><button class="btn" type="button" id="bug-again">Report another</button><a class="btn" href="/index.html">Back to Toby Web</a></div>
+    </div>
+  </section>
+  <aside>
+    <div class="box dialog">
+      <h2>Good reports get fixed first</h2>
+      <ul>
+        <li>One bug per report. Two problems, two reports.</li>
+        <li>Say exactly where it happens: chapter, room, fight or menu.</li>
+        <li>Copy any red text from the console (F12) into "What happened".</li>
+        <li>Check that it still happens after a hard refresh (Ctrl + F5).</li>
+      </ul>
+    </div>
+    <div class="box dialog" id="fixed-box" hidden>
+      <h2>Recently fixed</h2>
+      <ol class="fixed" id="fixed-list"></ol>
+      <p class="muted" id="fixed-open"></p>
+    </div>
+    <div class="box dialog">
+      <h2>What gets sent</h2>
+      <p class="muted">Your report, your browser version and the page you came from. Nothing else, and no account needed.</p>
+    </div>
+  </aside>
+</main>
+<script>
+  const API = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? "/bugs-api" : "https://themes-api.booksforschool.online";
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const from = params.get("from") || document.referrer || "";
+  const browser = navigator.userAgent;
+  if (params.get("game")) $("bug-game").value = params.get("game").slice(0, 80);
+  $("bug-env").textContent = "Browser: " + browser + (from ? "  |  From: " + from : "");
+  $("bug-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const missing = ["bug-title", "bug-game", "bug-desc"].find(id => !$(id).value.trim());
+    if (missing) { $("form-error").textContent = "Fill in the fields marked *"; $(missing).focus(); return; }
+    $("form-error").textContent = "";
+    $("bug-submit").disabled = true;
+    $("bug-submit").textContent = "Sending";
+    try {
+      const res = await fetch(API + "/api/bugs", {
+        method: "POST", credentials: "include",
+        headers: { "content-type": "application/json", "X-Toby-Theme-Action": "1" },
+        body: JSON.stringify({
+          title: $("bug-title").value, game: $("bug-game").value,
+          category: document.querySelector('input[name="kind"]:checked').value,
+          description: $("bug-desc").value, steps: $("bug-steps").value,
+          contact: $("bug-contact").value, browser, pageUrl: from.slice(0, 300)
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "The report could not be sent. Try again in a minute");
+      $("bug-form").style.display = "none";
+      $("bug-done").classList.add("show");
+    } catch (error) {
+      $("form-error").textContent = error.message === "Failed to fetch" ? "Could not reach the server. Check your connection" : error.message;
+    } finally {
+      $("bug-submit").disabled = false;
+      $("bug-submit").textContent = "Send report";
+    }
+  });
+  function ago(ms) {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 3600) return Math.max(1, Math.floor(s / 60)) + "m ago";
+    if (s < 86400) return Math.floor(s / 3600) + "h ago";
+    if (s < 86400 * 30) return Math.floor(s / 86400) + "d ago";
+    return new Date(ms).toLocaleDateString();
+  }
+  fetch(API + "/api/bugs/fixed").then(res => res.ok ? res.json() : null).then(data => {
+    if (!data || !data.fixed || !data.fixed.length) return;
+    const list = $("fixed-list");
+    for (const item of data.fixed) {
+      const li = document.createElement("li");
+      const what = document.createElement("span"); what.className = "what"; what.textContent = item.title;
+      const when = document.createElement("time"); when.dateTime = new Date(item.updated_at).toISOString(); when.textContent = ago(item.updated_at);
+      const game = document.createElement("small"); game.textContent = item.game;
+      li.append(what, when, game);
+      list.appendChild(li);
+    }
+    $("fixed-open").textContent = data.open ? data.open + (data.open === 1 ? " report is" : " reports are") + " still being looked at" : "";
+    $("fixed-open").hidden = !data.open;
+    $("fixed-box").hidden = false;
+  }).catch(() => {});
+
+  $("bug-again").addEventListener("click", () => {
+    ["bug-title", "bug-desc", "bug-steps"].forEach(id => $(id).value = "");
+    $("bug-done").classList.remove("show");
+    $("bug-form").style.display = "";
+    $("bug-title").focus();
+  });
+</script>
+<script>
+// Single-file launcher context: keep every internal click inside the file.
+(function () {
+  if (typeof window.FILES_BASE !== "string") return;
+  document.querySelectorAll('a[href="/index.html"], a[href="index.html"]').forEach(function (a) {
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      location.reload();
+    });
+  });
+  document.querySelectorAll('a[href="/dmca.html"], a[href="dmca.html"]').forEach(function (a) {
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      if (typeof window.loadStandalonePage === "function") window.loadStandalonePage("dmca.html");
+    });
+  });
+})();
+</script>
+</body>
+</html>

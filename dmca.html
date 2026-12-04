@@ -51,5 +51,17 @@
   <h2>Music Removal Notice</h2>
   <p class="notice">All music owned or managed by Materia Music has been removed from this site.</p>
 </main>
+<script>
+// Single-file launcher context: reload returns to the launcher.
+(function () {
+  if (typeof window.FILES_BASE !== "string") return;
+  document.querySelectorAll('a[href="index.html"], a[href="/index.html"]').forEach(function (a) {
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      location.reload();
+    });
+  });
+})();
+</script>
 </body>
 </html>

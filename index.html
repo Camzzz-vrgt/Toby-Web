@@ -7813,6 +7813,12 @@
     }
 
     function voteSignIn() {
+      // In the single-file launcher a same-tab navigation would destroy the
+      // session (and the OAuth redirect targets the live site anyway).
+      if (location.protocol === "file:") {
+        window.open(`${VOTE_API_BASE}/auth/vote`, "_blank");
+        return;
+      }
       window.location.href = `${VOTE_API_BASE}/auth/vote`;
     }
 

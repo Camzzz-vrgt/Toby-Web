@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Themes | Toby Web</title>
   <link rel="icon" href="files/favicon.png">
   <style>
@@ -40,6 +40,11 @@
     .sort-control::after { content: ""; position: absolute; top: 50%; right: 14px; width: 7px; height: 7px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
     #catalog-sentinel { height: 1px; }
     .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    #themes-connection-note { max-width: min(520px, calc(100vw - 32px)); padding: 26px; border: 2px solid #ffff00; background: #101522; color: #fff; box-shadow: 10px 10px 0 #000; }
+    #themes-connection-note::backdrop { background: #000c; }
+    #themes-connection-note h2 { margin: 0 0 14px; }
+    #themes-connection-note p { line-height: 1.5; }
+    #themes-connection-note .action { margin-top: 12px; }
     .theme-card { min-width: 0; border: 2px solid #fff; background: #000; }
     .theme-card.active { border-color: var(--purple); }
     .theme-card:hover, .theme-card:focus-within { border-color: var(--purple); }
@@ -66,7 +71,7 @@
     .discover-card .theme-card-secondary { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #555; padding: 6px 12px; }
     .discover-card .theme-card-secondary .action { margin: 0; padding: 3px 0; border: 0; color: #bdbdbd; font-size: 10px; }
     .discover-card .theme-card-secondary .action:hover { color: var(--purple); }
-    .catalog-preview { width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 2px solid #fff; border-radius: 0; padding: 0; background: #000; color: #fff; }
+    .catalog-preview { width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; border: 2px solid #fff; border-radius: 0; padding: 0; background: #000; color: #fff; }
     .catalog-preview::backdrop { background: rgba(0, 0, 0, .85); }
     .catalog-preview img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #111; }
     .catalog-preview-body { display: grid; gap: 12px; padding: 16px; }
@@ -124,6 +129,11 @@
   </style>
 </head>
 <body>
+  <dialog id="themes-connection-note" aria-labelledby="themes-note-title">
+    <h2 id="themes-note-title">Themes still work offline</h2>
+    <p>Built-in themes and themes you've installed in this browser are available without the community service. If your network blocks the theme API, Discover, account features and live stats may not load.</p>
+    <button class="action" type="button" onclick="this.closest('dialog').close();document.querySelector('[data-view=library]').focus()">Browse built-in themes</button>
+  </dialog>
   <header>
     <a class="back" href="dltrn.html">Back</a>
     <h1>Themes</h1>
@@ -174,7 +184,7 @@
           <div class="service-panel"><p id="account-status" role="status">Checking publishing...</p><button id="discord-login" class="action" type="button" hidden>Sign in with Discord</button><div id="turnstile-container"></div><button id="publish-theme" class="action" type="button" hidden>Submit for Review</button></div>
           <p id="studio-status" role="status"></p>
         </form>
-        <div class="preview-wrap"><h3>Preview</h3><div id="theme-preview" class="preview"><iframe id="preview-frame" src="dltrn.html?themePreview=1#home" title="Home screen preview" tabindex="-1"></iframe></div><div class="layout-panel"><h4 class="layout-title">Button layout</h4><select id="button-layout"><option value="">Side by side (default)</option><option value="stacked-center">Stacked — centered</option><option value="stacked-left">Stacked — left side</option><option value="stacked-right">Stacked — right side</option></select> <span id="button-offsets-readout" class="preview-hint"></span></div></div>
+        <div class="preview-wrap"><h3>Preview</h3><div id="theme-preview" class="preview"><iframe id="preview-frame" title="Home screen preview" tabindex="-1"></iframe></div><div class="layout-panel"><h4 class="layout-title">Button layout</h4><select id="button-layout"><option value="">Side by side (default)</option><option value="stacked-center">Stacked — centered</option><option value="stacked-left">Stacked — left side</option><option value="stacked-right">Stacked — right side</option></select> <span id="button-offsets-readout" class="preview-hint"></span></div></div>
       </div>
     </section>
     <section id="admin" class="view" hidden>
@@ -235,7 +245,11 @@
       const moveAudio = new Audio("files/audios/snd_menumove.mp3");
       const selectAudio = new Audio("files/audios/snd_select.mp3");
       const SOUND_SELECTOR = ".back, .action, .tabs button, .theme-card, .theme-card-select, .sort-control select, .moderation-toggle, .admin-nav button";
-      const play = audio => { audio.currentTime = 0; audio.play().catch(() => {}); };
+      const play = audio => {
+        if (localStorage.getItem("toby-site-muted") === "true") return;
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      };
       document.addEventListener("mouseover", event => {
         const target = event.target.closest(SOUND_SELECTOR);
         if (target && !target.contains(event.relatedTarget)) play(moveAudio);
@@ -245,6 +259,31 @@
       });
     })();
   </script>
-  <script type="module" src="files/theme-page.mjs?v=7"></script>
+  <script>
+    const themeNotice = document.getElementById("themes-connection-note");
+    if (!new URLSearchParams(location.search).has("themePreview")) themeNotice.showModal();
+  </script>
+  <script>
+    // Single-file launcher context: the studio document was injected into the
+    // launcher's window, so internal navigation must round-trip through it.
+    (function () {
+      var inSinglefile = typeof window.FILES_BASE === "string";
+      var frame = document.getElementById("preview-frame");
+      if (frame) {
+        // jsDelivr serves .html as text/plain - the preview can only render
+        // from the live site when inside the single-file. (Scripted preview
+        // editing is same-origin-only and stays a live-site feature.)
+        frame.src = (inSinglefile ? "https://site.tobyweb.online/dltrn.html" : "dltrn.html") + "?themePreview=1#home";
+      }
+      if (inSinglefile) {
+        var back = document.querySelector("a.back");
+        if (back) back.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          location.reload();
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="files/theme-page.mjs?v=9"></script>
 </body>
 </html>

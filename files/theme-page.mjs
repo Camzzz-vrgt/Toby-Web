@@ -2,6 +2,7 @@ import { installTheme, listInstalledThemes, getInstalledTheme, uninstallTheme, v
 import { validateThemeName, validateThemeDescription } from "./theme-name-policy.mjs?v=3";
 
 const official = [
+  ["christmas_2026", "Christmas 2026", "christmas-2026.webp"],
   ["egg_room", "Egg Room", "egg-room.gif"],
   ["halloween_2026", "Halloween 2026", "halloween-2026.gif"],
   ["dr_ch5_anim", "Chapter 5 Animated", "dr-ch5-animated.webp"],
@@ -17,9 +18,20 @@ const official = [
 ];
 
 const $ = id => document.getElementById(id);
+
+// Inside the downloadable single-file the themes studio runs in a
+// document.write-injected copy: the browser URL never left the launcher,
+// so reload() returns home. On the live site navigate normally.
+const IN_SINGLEFILE = typeof window !== "undefined" && typeof window.FILES_BASE === "string";
+function goHome() {
+  if (IN_SINGLEFILE) { location.reload(); return; }
+  location.href = "dltrn.html";
+}
 const API_BASE = new URLSearchParams(location.search).get("themeApi") === "local"
   ? "http://127.0.0.1:8787"
-  : "https://themes-api.booksforschool.online";
+  : /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+    ? "/theme-api"
+    : "https://themes-api.booksforschool.online";
 const PRESENCE_SOCKET_URL = "wss://dul-presence.dul-presence-worker.workers.dev/presence";
 const activeUrls = [];
 let catalogUrls = [];
@@ -161,11 +173,11 @@ function makeCard({ id, name, image, badge, creator, installed = false }) {
     if (installed) {
       getInstalledTheme(id).then(item => {
         if (item) localStorage.setItem("dul_site_music_volume", String(Math.round(item.manifest.musicVolume * 100)));
-        location.href = "dltrn.html";
+        goHome();
       }).catch(error => { $("installed-themes").textContent = error.message; });
       return;
     }
-    location.href = "dltrn.html";
+    goHome();
   });
   card.append(select);
   if (installed) {
