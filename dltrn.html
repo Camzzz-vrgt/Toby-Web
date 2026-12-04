@@ -8323,6 +8323,26 @@
       document.getElementById("download-choice-modal").classList.remove("open");
     }
     function downloadSingleFile() {
+      // Inside the single-file the base tag makes this a cross-origin URL, and
+      // cross-origin download attributes are ignored - the click would navigate
+      // away and destroy the session. Fetch the file and save it via blob URL.
+      if (location.protocol === "file:") {
+        fetch(new URL("tobywebsinglefile.html", document.baseURI).href)
+          .then(r => { if (!r.ok) throw new Error("download failed"); return r.blob(); })
+          .then(blob => {
+            const a = document.createElement("a");
+            const objUrl = URL.createObjectURL(blob);
+            a.href = objUrl;
+            a.download = "tobywebsinglefile.html";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(objUrl), 10000);
+          })
+          .catch(() => {});
+        closeDownloadChoice();
+        return;
+      }
       const a = document.createElement("a");
       a.href = "tobywebsinglefile.html";
       a.download = "tobywebsinglefile.html";
