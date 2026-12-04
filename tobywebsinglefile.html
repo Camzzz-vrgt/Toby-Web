@@ -8099,7 +8099,7 @@
           /(["'])\/files\//g,
           "$1" + FILES_BASE
         );
-        var coiShim = "<script>(function(){try{Object.defineProperty(window,\"crossOriginIsolated\",{get:function(){return true}})}catch(e){}if(typeof window.SharedArrayBuffer===\"undefined\"){window.SharedArrayBuffer=function(l){var b=new ArrayBuffer(l||0);Object.defineProperty(b,\"constructor\",{value:window.SharedArrayBuffer});return b};window.SharedArrayBuffer.prototype=ArrayBuffer.prototype}})()<\/script>";
+        var coiShim = "<script>(function(){try{Object.defineProperty(window,\"crossOriginIsolated\",{get:function(){return true}})}catch(e){}void 0})()<\/script>";
         html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + pageBase + '">' + coiShim + historyGuard);
         document.open();
         document.write(html);
