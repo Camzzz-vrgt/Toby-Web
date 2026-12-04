@@ -8052,9 +8052,9 @@
       // origin. Prefer the same-origin copy — localhost/mirrors/the site —
       // otherwise go to the live site. Standalone pages live at repo root.
       const pageName = url.slice(url.lastIndexOf("/") + 1);
-      const liveUrl = "https://toby.booksforschool.online/" + pageName;
+      const liveUrl = "https://site.tobyweb.online/" + pageName;
       if (location.protocol === "file:") {
-        window.location.assign(liveUrl);
+        window.open(liveUrl, "_blank");
         return;
       }
       const sameOrigin = new URL(pageName, location.href).href;
@@ -11062,8 +11062,11 @@
     if (themePreviewMode) {
       HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
     } else {
-      if (!localStorage.getItem("dul_site_background")) {
-        localStorage.setItem("dul_site_background", DEFAULT_SITE_THEME);
+      if (localStorage.getItem("dul_site_background") === "halloween_2026" && DEFAULT_SITE_THEME !== "halloween_2026") {
+        // Seasonal defaults used to be auto-persisted on first visit, so
+        // halloween-era visitors are stuck on it forever without ever choosing
+        // it. Treat that stale value as unset so the current default applies.
+        localStorage.removeItem("dul_site_background");
       }
       const savedSiteTheme = localStorage.getItem("dul_site_background") || DEFAULT_SITE_THEME;
       applySiteBackground(savedSiteTheme);
