@@ -121,7 +121,7 @@ function installMouse(worker, canvas) {
 }
 
 export async function startButterscotch({ canvas, gamePath, savePath, releaseDelay = 0, workerUrl }) {
-  const worker = new Worker(workerUrl ?? new URL("./butterscotch-runner-worker.js", import.meta.url));
+  const worker = new Worker(workerUrl ?? new URL("./butterscotch-runner-worker.js", import.meta.url), { type: "module" });
   const opts = arguments[0] || {};
   const workerBaseHref = workerUrl ? workerUrl.href || String(workerUrl) : new URL("./butterscotch-runner-worker.js", import.meta.url).href;
   // Save persistence: namespace per game folder, restore into MEMFS at boot.
