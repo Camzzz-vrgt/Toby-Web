@@ -1171,9 +1171,18 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
             async function startRunner() {
                 if (gameArchiveChunks.length > 1) {
                     const archiveParts = await Promise.all(gameArchiveChunks.map(async (chunkUrl) => {
-                        const response = await originalFetch(chunkUrl);
-                        if (!response.ok) throw new Error(`Unable to load archive chunk: ${chunkUrl}`);
-                        return response.arrayBuffer();
+                        let lastErr = null;
+                        for (let attempt = 0; attempt < 4; attempt++) {
+                            try {
+                                const response = await originalFetch(chunkUrl);
+                                if (!response.ok) throw new Error(`Unable to load archive chunk: ${chunkUrl}`);
+                                return await response.arrayBuffer();
+                            } catch (err) {
+                                lastErr = err;
+                                await new Promise((res) => setTimeout(res, 400 * Math.pow(2, attempt)));
+                            }
+                        }
+                        throw lastErr;
                     }));
                     gameUnxUrl = URL.createObjectURL(new Blob(archiveParts, { type: 'application/octet-stream' }));
                 }
