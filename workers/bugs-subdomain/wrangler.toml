@@ -1,0 +1,11 @@
+name = "bugs-subdomain"
+main = "index.js"
+compatibility_date = "2024-11-01"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "toby-web"
+
+[[routes]]
+pattern = "bugs.tobyweb.online/*"
+zone_id = "b7e26d68d5548f947edee73c0c93a607"

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bug Reports - Toby Web</title>
+<link rel="icon" href="/files/favicon.png" type="image/png">
+<link rel="stylesheet" href="/files/bug-board.css">
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabs .count { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .tabs .btn[aria-pressed="true"] .count { color: inherit; }
+  .who { color: var(--dim); }
+  main { padding: 24px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px 0; }
+  .toolbar .grow { flex: 1; }
+  .toolbar[hidden] { display: none; }
+  .board { flex: 1; display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 24px; min-height: 0; }
+  .list { display: flex; flex-direction: column; min-height: 0; }
+  .list-tools { display: flex; gap: 8px; padding: 16px; border-bottom: 2px solid var(--white); }
+  .list-tools input { flex: 1; min-width: 0; padding: 8px 12px; border: 2px solid var(--white); border-radius: 0; background: #000; }
+  .list-tools input:focus { outline: none; border-color: var(--yellow); }
+  .list-tools select { padding: 8px; border: 2px solid var(--white); border-radius: 0; background: #000; }
+  .rows { flex: 1; overflow-y: auto; max-height: calc(100vh - 220px); }
+  .row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%; padding: 12px 16px; border: 0; border-bottom: 1px solid #ffffff22; background: none; text-align: left; }
+  .row .soul { visibility: hidden; margin-top: 4px; }
+  .row:hover { background: #ffffff0d; }
+  .row[aria-selected="true"] { background: #ffffff14; }
+  .row[aria-selected="true"] .soul { visibility: visible; }
+  .row strong { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row[aria-selected="true"] strong { color: var(--yellow); }
+  .row small { display: block; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row time { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { display: inline-block; padding: 0 6px; border: 1px solid currentColor; font-size: 12px; line-height: 20px; }
+  .st-open { color: var(--yellow); }
+  .st-fixed { color: var(--green); }
+  .st-cant-reproduce { color: var(--orange); }
+  .st-wont-fix { color: var(--dim); }
+  .detail { padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .detail h2 { margin: 0; font: 28px/1.2 "Monster Friend", monospace; overflow-wrap: anywhere; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--dim); }
+  .meta b { color: var(--white); font-weight: 400; }
+  .block h3 { margin: 0 0 8px; font-size: 16px; font-weight: 400; color: var(--dim); }
+  .block .text { margin: 0; padding: 16px; border: 1px solid #ffffff33; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+  .block .env { color: var(--faint); font-size: 13px; overflow-wrap: anywhere; }
+  .acts { display: grid; gap: 16px; padding-top: 24px; border-top: 2px solid #ffffff33; margin-top: auto; }
+  .acts-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acts textarea { width: 100%; min-height: 72px; padding: 12px; border: 2px solid var(--white); border-radius: 0; background: #000; resize: vertical; }
+  .acts textarea:focus { outline: none; border-color: var(--yellow); }
+  .btn.fix:hover:not(:disabled), .btn.fix[aria-pressed="true"] { color: var(--green); border-color: var(--green); }
+  .btn.cant:hover:not(:disabled), .btn.cant[aria-pressed="true"] { color: var(--orange); border-color: var(--orange); }
+  .btn.wont:hover:not(:disabled), .btn.wont[aria-pressed="true"] { color: var(--white); border-color: var(--white); }
+  .empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 48px; text-align: center; color: var(--dim); }
+  .empty .soul { width: 40px; height: 40px; }
+  .empty p { margin: 0; }
+  .gate { flex: 1; display: grid; place-content: center; }
+  .gate .box { padding: 40px; max-width: 520px; display: grid; gap: 20px; justify-items: start; }
+  .gate h2 { margin: 0; font: 26px/1.2 "Monster Friend", monospace; }
+  .gate p { margin: 0; }
+  @media (max-width: 900px) {
+    .board { grid-template-columns: 1fr; }
+    .rows { max-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="soul" viewBox="0 0 7 6"><path fill="#ff0000" shape-rendering="crispEdges" d="M1 0h2v1h1V0h2v1h1v2h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1H0V1h1z"/></symbol></svg>
+<header>
+  <a class="btn" href="/index.html">Back</a>
+  <h1>Bug Reports</h1>
+  <span class="grow"></span>
+  <span class="who" id="who"></span>
+</header>
+<div class="toolbar" id="toolbar" hidden>
+  <nav class="tabs" id="tabs" aria-label="Filter by status">
+    <button class="btn" type="button" data-status="open" aria-pressed="true">Open <span class="count" data-count="open">0</span></button>
+    <button class="btn" type="button" data-status="fixed" aria-pressed="false">Fixed <span class="count" data-count="fixed">0</span></button>
+    <button class="btn" type="button" data-status="cant-reproduce" aria-pressed="false">Can't reproduce <span class="count" data-count="cant-reproduce">0</span></button>
+    <button class="btn" type="button" data-status="wont-fix" aria-pressed="false">Won't fix <span class="count" data-count="wont-fix">0</span></button>
+    <button class="btn" type="button" data-status="all" aria-pressed="false">All <span class="count" data-count="all">0</span></button>
+  </nav>
+  <span class="grow"></span>
+  <button class="btn" type="button" id="refresh">Refresh</button>
+</div>
+<main id="main">
+  <div class="gate"><div class="box"><p class="muted">Loading</p></div></div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+  const API = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? "/bugs-api" : "https://themes-api.booksforschool.online";
+  const KINDS = { "crash": "Crash", "wont-load": "Won't load", "audio": "Audio", "visual": "Visual", "controls": "Controls", "saves": "Saves", "site": "Website", "other": "Other" };
+  const STATUS = { "open": "Open", "fixed": "Fixed", "cant-reproduce": "Can't reproduce", "wont-fix": "Won't fix" };
+  const SOUL = '<svg class="soul"><use href="#soul"/></svg>';
+  const $ = id => document.getElementById(id);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const state = { reports: [], filter: "open", query: "", kind: "", selected: null };
+
+  function toast(message, isError) {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.toggle("err", Boolean(isError));
+    el.classList.add("show");
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+
+  function ago(ms) {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 60) return "now";
+    if (s < 3600) return Math.floor(s / 60) + "m";
+    if (s < 86400) return Math.floor(s / 3600) + "h";
+    if (s < 86400 * 30) return Math.floor(s / 86400) + "d";
+    return new Date(ms).toLocaleDateString();
+  }
+
+  async function api(path, options = {}) {
+    const res = await fetch(API + path, { credentials: "include", ...options, headers: { "content-type": "application/json", "X-Toby-Theme-Action": "1", ...(options.headers || {}) } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: res.status });
+    return data;
+  }
+
+  function gate(title, text, withSignIn) {
+    $("toolbar").hidden = true;
+    $("main").innerHTML = `<div class="gate"><div class="box"><h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>${withSignIn ? `<a class="btn" href="${API}/auth/vote?next=bugs">Sign in with Discord</a>` : `<a class="btn" href="/report-bug.html">Report a bug instead</a>`}</div></div>`;
+  }
+
+  function visible() {
+    const q = state.query.toLowerCase();
+    return state.reports.filter(r =>
+      (state.filter === "all" || r.status === state.filter) &&
+      (!state.kind || r.category === state.kind) &&
+      (!q || [r.title, r.game, r.description, r.steps, r.contact, r.reporter_name].some(v => String(v || "").toLowerCase().includes(q))));
+  }
+
+  function renderCounts() {
+    const counts = { all: state.reports.length };
+    for (const r of state.reports) counts[r.status] = (counts[r.status] || 0) + 1;
+    document.querySelectorAll("[data-count]").forEach(el => el.textContent = counts[el.dataset.count] || 0);
+    document.querySelectorAll("#tabs [data-status]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.status === state.filter)));
+  }
+
+  function renderBoard() {
+    $("main").innerHTML = `
+      <div class="board">
+        <section class="box list">
+          <div class="list-tools">
+            <input id="search" type="search" placeholder="Search reports" value="${esc(state.query)}" aria-label="Search reports">
+            <select id="kind" aria-label="Kind of bug"><option value="">Any kind</option>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${state.kind === k ? " selected" : ""}>${v}</option>`).join("")}</select>
+          </div>
+          <div class="rows" id="rows" role="listbox" aria-label="Reports"></div>
+        </section>
+        <section class="box detail" id="detail"></section>
+      </div>`;
+    $("search").addEventListener("input", e => { state.query = e.target.value; renderRows(); });
+    $("kind").addEventListener("change", e => { state.kind = e.target.value; renderRows(); });
+    renderRows();
+  }
+
+  function renderRows() {
+    renderCounts();
+    const list = visible();
+    if (!list.some(r => r.id === state.selected)) state.selected = list[0]?.id || null;
+    $("rows").innerHTML = list.length ? list.map(r => `
+      <button class="row" type="button" role="option" data-id="${r.id}" aria-selected="${r.id === state.selected}">
+        ${SOUL}
+        <span><strong>${esc(r.title)}</strong><small>${esc(r.game)} &middot; ${esc(KINDS[r.category] || r.category)}${state.filter === "all" ? ` &middot; <span class="st-${r.status}">${STATUS[r.status]}</span>` : ""}</small></span>
+        <time datetime="${new Date(r.created_at).toISOString()}">${ago(r.created_at)}</time>
+      </button>`).join("") : `<div class="empty"><p>No reports here</p></div>`;
+    $("rows").querySelectorAll(".row").forEach(row => row.addEventListener("click", () => { state.selected = row.dataset.id; renderRows(); }));
+    renderDetail();
+  }
+
+  function renderDetail() {
+    const r = state.reports.find(x => x.id === state.selected);
+    if (!r) {
+      $("detail").innerHTML = `<div class="empty">${SOUL}<p>${state.reports.length ? "Nothing matches this filter" : "No bug reports yet"}</p><p class="muted">* The board is quiet. It fills you with determination.</p></div>`;
+      return;
+    }
+    const block = (title, text) => text ? `<div class="block"><h3>${title}</h3><p class="text">${esc(text)}</p></div>` : "";
+    $("detail").innerHTML = `
+      <div><span class="tag st-${r.status}">${STATUS[r.status] || r.status}</span></div>
+      <h2>${esc(r.title)}</h2>
+      <div class="meta">
+        <span>Game <b>${esc(r.game)}</b></span>
+        <span>Kind <b>${esc(KINDS[r.category] || r.category)}</b></span>
+        <span>Sent <b>${new Date(r.created_at).toLocaleString()}</b></span>
+        ${r.contact ? `<span>Contact <b>${esc(r.contact)}</b></span>` : ""}
+        ${r.reporter_name ? `<span>Signed in as <b>${esc(r.reporter_name)}</b></span>` : ""}
+      </div>
+      ${block("What happened", r.description)}
+      ${block("How to make it happen again", r.steps)}
+      <div class="block env">${r.browser ? "Browser: " + esc(r.browser) : ""}${r.page_url ? "<br>From: " + esc(r.page_url) : ""}</div>
+      <div class="acts">
+        <textarea id="note" maxlength="1000" placeholder="Note for yourself, like what fixed it or which build">${esc(r.admin_note || "")}</textarea>
+        <div class="acts-row">
+          <button class="btn fix" type="button" data-set="fixed" aria-pressed="${r.status === "fixed"}">Mark fixed</button>
+          <button class="btn cant" type="button" data-set="cant-reproduce" aria-pressed="${r.status === "cant-reproduce"}">Can't reproduce</button>
+          <button class="btn wont" type="button" data-set="wont-fix" aria-pressed="${r.status === "wont-fix"}">Won't fix</button>
+          <button class="btn" type="button" data-set="open" ${r.status === "open" ? "hidden" : ""}>Reopen</button>
+          <button class="btn" type="button" id="save-note">Save note</button>
+          <span class="grow"></span>
+          <button class="btn danger" type="button" id="delete">Delete</button>
+        </div>
+      </div>`;
+    $("detail").querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => update(r, b.dataset.set)));
+    $("save-note").addEventListener("click", () => update(r, r.status));
+    $("delete").addEventListener("click", () => remove(r));
+  }
+
+  async function update(r, status) {
+    const note = $("note").value.trim();
+    try {
+      await api(`/api/bugs/${r.id}`, { method: "POST", body: JSON.stringify({ status, note }) });
+      const noteOnly = status === r.status;
+      Object.assign(r, { status, admin_note: note || null, updated_at: Date.now() });
+      toast(noteOnly ? "Note saved" : `Marked ${STATUS[status].toLowerCase()}`);
+      renderRows();
+    } catch (error) { toast(error.message, true); }
+  }
+
+  async function remove(r) {
+    const button = $("delete");
+    if (button.dataset.armed !== "1") {
+      button.dataset.armed = "1";
+      button.textContent = "Click again to delete";
+      setTimeout(() => { if (button.isConnected) { button.dataset.armed = ""; button.textContent = "Delete"; } }, 3000);
+      return;
+    }
+    try {
+      await api(`/api/bugs/${r.id}/delete`, { method: "POST" });
+      state.reports = state.reports.filter(x => x.id !== r.id);
+      toast("Report deleted");
+      renderRows();
+    } catch (error) { toast(error.message, true); }
+  }
+
+  async function load() {
+    try {
+      const data = await api("/api/bugs");
+      state.reports = data.reports || [];
+      if (!$("rows")) renderBoard(); else renderRows();
+    } catch (error) {
+      if (error.status === 401) gate("Admin sign in", "Bug reports are only visible to the site admin.", true);
+      else if (error.status === 403) gate("Admins only", "This Discord account can't view bug reports.", false);
+      else gate("Could not load reports", error.message === "Failed to fetch" ? "The bug server could not be reached." : error.message, false);
+      return false;
+    }
+    $("toolbar").hidden = false;
+    return true;
+  }
+
+  $("tabs").addEventListener("click", e => {
+    const b = e.target.closest("[data-status]");
+    if (!b) return;
+    state.filter = b.dataset.status;
+    renderRows();
+  });
+  $("refresh").addEventListener("click", async () => { if (await load()) toast("Up to date"); });
+  api("/api/me").then(d => { if (d.user) $("who").textContent = d.user.name; }).catch(() => {});
+  load();
+</script>
+</body>
+</html>

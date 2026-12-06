@@ -6,6 +6,9 @@ const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "we
 const AUDIO_TYPES = { "audio/mpeg": "mp3", "audio/ogg": "ogg" };
 const BUTTON_LAYOUTS = new Set(["stacked-center", "stacked-left", "stacked-right"]);
 const DAY = 86400;
+const BUG_CATEGORIES = new Set(["crash", "wont-load", "audio", "visual", "controls", "saves", "site", "other"]);
+const BUG_STATUSES = new Set(["open", "fixed", "cant-reproduce", "wont-fix"]);
+const BUG_DAILY_CAP = 15;
 
 function response(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -13,8 +16,9 @@ function response(data, status = 200, headers = {}) {
 
 function originHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  const allowed = [env.SITE_ORIGIN, "https://tb-web.b-cdn.net", "http://localhost:2000", "http://127.0.0.1:2000"];
-  return origin && allowed.includes(origin) ? { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "vary": "Origin" } : {};
+  const allowed = [env.SITE_ORIGIN, "https://tb-web.b-cdn.net", "https://site.tobyweb.online", "https://beta.tobyweb.online", "https://bugs.tobyweb.online", "http://localhost:2000", "http://127.0.0.1:2000"];
+  const isLocalDev = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin || "");
+  return origin && (allowed.includes(origin) || isLocalDev) ? { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "vary": "Origin" } : {};
 }
 
 function withCors(result, request, env) {
@@ -28,7 +32,8 @@ function withCors(result, request, env) {
 
 function ensureWriteOrigin(request, env) {
   const origin = request.headers.get("Origin");
-  if ((origin !== env.SITE_ORIGIN && !(env.LOCAL_WRITES === "true" && ["http://localhost:2000", "http://127.0.0.1:2000"].includes(origin))) || request.headers.get("X-Toby-Theme-Action") !== "1") {
+  const writeOrigins = [env.SITE_ORIGIN, "https://site.tobyweb.online", "https://beta.tobyweb.online", "https://bugs.tobyweb.online"];
+  if ((!writeOrigins.includes(origin) && !(env.LOCAL_WRITES === "true" && ["http://localhost:2000", "http://127.0.0.1:2000"].includes(origin))) || request.headers.get("X-Toby-Theme-Action") !== "1") {
     throw new HttpError(403, "Request origin not allowed.");
   }
 }
@@ -227,7 +232,7 @@ function discordAvatarUrl(guildId, member) {
   return `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`;
 }
 
-async function listBetaTesters(env) {
+async function listRoleMembers(env, roleId) {
   const testers = [];
   const seen = new Set();
   let after = "0";
@@ -240,7 +245,7 @@ async function listBetaTesters(env) {
     for (const member of members) {
       if (!member.user || seen.has(member.user.id)) continue;
       seen.add(member.user.id);
-      if (!Array.isArray(member.roles) || !member.roles.includes(env.DISCORD_BETA_ROLE_ID)) continue;
+      if (!Array.isArray(member.roles) || !member.roles.includes(roleId)) continue;
       testers.push({
         username: member.user.username || "",
         display: member.nick || member.user.global_name || member.user.username || "Unknown",
@@ -254,18 +259,66 @@ async function listBetaTesters(env) {
   return testers;
 }
 
-const BETA_TESTERS_MAX_AGE = 30 * 60 * 1000;
+const ROLE_LIST_MAX_AGE = 30 * 60 * 1000;
 
-async function storedBetaTesters(env) {
-  const row = await env.DB.prepare("SELECT value, updated_at FROM moderation_settings WHERE key = 'beta_testers'").first();
+async function storedRoleMembers(env, key) {
+  const row = await env.DB.prepare("SELECT value, updated_at FROM moderation_settings WHERE key = ?").bind(key).first();
   if (!row) return null;
   try { return { testers: JSON.parse(row.value), updatedAt: row.updated_at }; } catch { return null; }
 }
 
-async function refreshBetaTesters(env) {
-  const testers = await listBetaTesters(env);
-  await env.DB.prepare("INSERT INTO moderation_settings (key, value, updated_at) VALUES ('beta_testers', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(JSON.stringify(testers), Date.now()).run();
+async function refreshRoleMembers(env, key, roleId) {
+  const testers = await listRoleMembers(env, roleId);
+  await env.DB.prepare("INSERT INTO moderation_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(key, JSON.stringify(testers), Date.now()).run();
   return testers;
+}
+
+async function roleMembersResponse(request, env, key, roleId) {
+  const canFetch = Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_GUILD_ID && roleId);
+  const stored = await storedRoleMembers(env, key);
+  if (stored && (!canFetch || Date.now() - stored.updatedAt < ROLE_LIST_MAX_AGE)) {
+    return response({ testers: stored.testers, configured: true }, 200, { "cache-control": "public, max-age=300" });
+  }
+  if (!canFetch) {
+    return response({ testers: [], configured: false }, 200, { "cache-control": "public, max-age=60" });
+  }
+  const testers = await refreshRoleMembers(env, key, roleId);
+  return response({ testers, configured: true }, 200, { "cache-control": "public, max-age=300" });
+}
+
+const ANON_IP_VOTE_CAP = 3;
+
+async function voteIpHash(env, request) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.SESSION_SECRET) return null;
+  const key = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+  const digest = await crypto.subtle.sign("HMAC",
+    await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+    new TextEncoder().encode("vote-ip|" + key));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function ipVoteCount(env, pollId, ipHash) {
+  if (!ipHash) return 0;
+  const row = await env.DB.prepare("SELECT COUNT(*) AS c FROM votes WHERE poll_id = ? AND ip_hash = ?").bind(pollId, ipHash).first();
+  return row ? row.c : 0;
+}
+
+async function pollState(env, user, voterKey, anonKey, ipHash) {
+  const poll = await env.DB.prepare("SELECT * FROM polls WHERE active = 1 ORDER BY id DESC LIMIT 1").first();
+  if (!poll) return { poll: null, voted: null };
+  const options = await env.DB.prepare("SELECT o.id, o.label, o.sprite, (SELECT COALESCE(SUM(CASE WHEN v.user_id LIKE 'anon:%' THEN 1 ELSE 2 END), 0) FROM votes v WHERE v.poll_id = o.poll_id AND v.option_id = o.id) AS votes FROM poll_options o WHERE o.poll_id = ? ORDER BY o.sort, o.id").bind(poll.id).all();
+  let voted = null;
+  const key = voterKey || (user ? user.id : null);
+  if (key) {
+    const row = anonKey
+      ? await env.DB.prepare("SELECT option_id FROM votes WHERE poll_id = ? AND (user_id = ? OR anon_key = ?)").bind(poll.id, key, anonKey).first()
+      : await env.DB.prepare("SELECT option_id FROM votes WHERE poll_id = ? AND user_id = ?").bind(poll.id, key).first();
+    voted = row ? row.option_id : null;
+  }
+  const ipLimited = voted == null && !user && await ipVoteCount(env, poll.id, ipHash) >= ANON_IP_VOTE_CAP;
+  const list = options.results;
+  return { poll: { id: poll.id, question: poll.question, options: list, total: list.reduce((sum, o) => sum + o.votes, 0) }, voted, ipLimited };
 }
 
 async function route(request, env, ctx) {
@@ -290,7 +343,18 @@ async function route(request, env, ctx) {
   if (path === "/auth/callback" && request.method === "GET") {
     const state = url.searchParams.get("state");
     const code = url.searchParams.get("code");
-    if (!state || !code || state !== cookies(request).tw_theme_state) throw new HttpError(403, "Invalid sign-in state.");
+    const oauthError = url.searchParams.get("error");
+    const isVote = Boolean(state && state === cookies(request).tw_vote_state);
+    const returnTo = (() => { try { const o = decodeURIComponent(cookies(request).tw_vote_return || ""); return [env.SITE_ORIGIN, "https://site.tobyweb.online", "https://beta.tobyweb.online", "https://tb-web.b-cdn.net", "https://bugs.tobyweb.online"].includes(o) ? o : env.SITE_ORIGIN; } catch { return env.SITE_ORIGIN; } })();
+    if (oauthError || !code || !state) {
+      const back = isVote ? `${returnTo}/#vote` : (state === cookies(request).tw_theme_state ? `${env.SITE_ORIGIN}/themes.html#studio` : `${env.SITE_ORIGIN}/`);
+      const headers = new Headers({ Location: back });
+      headers.append("Set-Cookie", "tw_theme_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+      headers.append("Set-Cookie", "tw_vote_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+      headers.append("Set-Cookie", "tw_vote_return=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+      return new Response(null, { status: 302, headers });
+    }
+    if (!isVote && state !== cookies(request).tw_theme_state) throw new HttpError(403, "Invalid sign-in state.");
     const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: `${url.origin}/auth/callback` })
@@ -300,16 +364,135 @@ async function route(request, env, ctx) {
     const profileResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${token.access_token}` } });
     if (!profileResponse.ok) throw new HttpError(403, "Discord profile could not be read.");
     const profile = await profileResponse.json();
+    if (isVote && env.DISCORD_BOT_TOKEN && env.DISCORD_GUILD_ID && token.access_token) {
+      try {
+        await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${profile.id}`, {
+          method: "PUT",
+          headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "content-type": "application/json" },
+          body: JSON.stringify({ access_token: token.access_token })
+        });
+      } catch {}
+    }
     const payload = base64url(new TextEncoder().encode(JSON.stringify({ id: profile.id, name: String(profile.global_name || profile.username).slice(0, 40), exp: Date.now() + 7 * DAY * 1000 })));
     const signed = `${payload}.${await sign(payload, env.SESSION_SECRET)}`;
-    const headers = new Headers({ Location: `${env.SITE_ORIGIN}/themes.html#studio` });
-    headers.append("Set-Cookie", `tw_theme_session=${signed}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${7 * DAY}`);
+    const headers = new Headers({ Location: isVote ? `${returnTo}/#vote` : `${env.SITE_ORIGIN}/themes.html#studio` });
+    headers.append("Set-Cookie", `tw_theme_session=${signed}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=${7 * DAY}`);
     headers.append("Set-Cookie", "tw_theme_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+    if (isVote) {
+      headers.append("Set-Cookie", "tw_vote_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+      headers.append("Set-Cookie", "tw_vote_return=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+    }
     return new Response(null, { status: 302, headers });
+  }
+  if (path === "/auth/vote" && request.method === "GET") {
+    if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.SESSION_SECRET) throw new HttpError(503, "Discord sign-in is not configured.");
+    const state = base64url(crypto.getRandomValues(new Uint8Array(24)));
+    const callback = `${url.origin}/auth/callback`;
+    const auth = new URL("https://discord.com/oauth2/authorize");
+    auth.search = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, redirect_uri: callback, response_type: "code", scope: "identify guilds.join", state }).toString();
+    const returnOrigin = (() => { try { const o = new URL(request.headers.get("Referer") || "").origin; return [env.SITE_ORIGIN, "https://site.tobyweb.online", "https://beta.tobyweb.online", "https://tb-web.b-cdn.net", "https://bugs.tobyweb.online"].includes(o) ? o : env.SITE_ORIGIN; } catch { return env.SITE_ORIGIN; } })();
+    const headers = new Headers({ Location: auth.href });
+    headers.append("Set-Cookie", `tw_vote_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600`);
+    headers.append("Set-Cookie", `tw_vote_return=${encodeURIComponent(returnOrigin)}; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600`);
+    headers.append("Set-Cookie", `tw_vote_next=${url.searchParams.get("next") === "bugs" ? "bugs" : "vote"}; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=600`);
+    return new Response(null, { status: 302, headers });
+  }
+  if (path === "/auth/callback-vote" && request.method === "GET") {
+    const state = url.searchParams.get("state");
+    const code = url.searchParams.get("code");
+    const voteReturn = (() => { try { const o = decodeURIComponent(cookies(request).tw_vote_return || ""); return [env.SITE_ORIGIN, "https://site.tobyweb.online", "https://beta.tobyweb.online", "https://tb-web.b-cdn.net", "https://bugs.tobyweb.online"].includes(o) ? o : env.SITE_ORIGIN; } catch { return env.SITE_ORIGIN; } })();
+    if (url.searchParams.get("error") || !state || !code) {
+      const headers = new Headers({ Location: `${voteReturn}/#vote` });
+      headers.append("Set-Cookie", "tw_vote_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+      headers.append("Set-Cookie", "tw_vote_return=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+      return new Response(null, { status: 302, headers });
+    }
+    if (state !== cookies(request).tw_vote_state) throw new HttpError(403, "Invalid sign-in state.");
+
+    const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: `${url.origin}/auth/callback-vote` })
+    });
+    if (!tokenResponse.ok) throw new HttpError(403, "Discord sign-in failed.");
+    const token = await tokenResponse.json();
+    const profileResponse = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${token.access_token}` } });
+    if (!profileResponse.ok) throw new HttpError(403, "Discord profile could not be read.");
+    const profile = await profileResponse.json();
+    if (env.DISCORD_BOT_TOKEN && env.DISCORD_GUILD_ID && token.access_token) {
+      try {
+        await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${profile.id}`, {
+          method: "PUT",
+          headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "content-type": "application/json" },
+          body: JSON.stringify({ access_token: token.access_token })
+        });
+      } catch {}
+    }
+    const payload = base64url(new TextEncoder().encode(JSON.stringify({ id: profile.id, name: String(profile.global_name || profile.username).slice(0, 40), exp: Date.now() + 7 * DAY * 1000 })));
+    const signed = `${payload}.${await sign(payload, env.SESSION_SECRET)}`;
+    const returnTo = (() => { try { const o = decodeURIComponent(cookies(request).tw_vote_return || ""); return [env.SITE_ORIGIN, "https://site.tobyweb.online", "https://beta.tobyweb.online", "https://tb-web.b-cdn.net", "https://bugs.tobyweb.online"].includes(o) ? o : env.SITE_ORIGIN; } catch { return env.SITE_ORIGIN; } })();
+    const headers = new Headers({ Location: cookies(request).tw_vote_next === "bugs" ? `${returnTo}/bugs` : `${returnTo}/#vote` });
+    headers.append("Set-Cookie", `tw_theme_session=${signed}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=${7 * DAY}`);
+    headers.append("Set-Cookie", "tw_vote_state=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+    headers.append("Set-Cookie", "tw_vote_return=; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=0");
+    return new Response(null, { status: 302, headers });
+  }
+  if (path === "/auth/logout" && (request.method === "GET" || request.method === "POST")) {
+    return response({ ok: true }, 200, { "set-cookie": "tw_theme_session=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0" });
   }
 
   if (!env.DB || !env.ASSETS) throw new HttpError(503, "Theme storage is not configured.");
   const user = await session(request, env);
+  if (path === "/api/bugs" && request.method === "POST") {
+    ensureWriteOrigin(request, env);
+    await limitIpWrite(env, request, "bug");
+    const data = await request.json();
+    const text = (value, max, required) => {
+      const out = typeof value === "string" ? value.replace(/\u0000/g, "").trim().slice(0, max) : "";
+      if (required && !out) throw new HttpError(400, "Please fill in every required field.");
+      return out || null;
+    };
+    const title = text(data.title, 120, true);
+    const game = text(data.game, 80, true);
+    const category = BUG_CATEGORIES.has(data.category) ? data.category : "other";
+    const description = text(data.description, 4000, true);
+    const steps = text(data.steps, 3000, false);
+    const browser = text(data.browser, 300, false);
+    const pageUrl = text(data.pageUrl, 300, false);
+    const contact = text(data.contact, 100, false);
+    const ipHash = await voteIpHash(env, request);
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS c FROM bug_reports WHERE ip_hash = ? AND created_at > ?").bind(ipHash, Date.now() - DAY * 1000).first();
+    if (recent.c >= BUG_DAILY_CAP) throw new HttpError(429, "Daily report limit reached. Thanks for all the help!");
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO bug_reports (id, title, game, category, description, steps, browser, page_url, contact, reporter_id, reporter_name, status, ip_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)")
+      .bind(id, title, game, category, description, steps, browser, pageUrl, contact, user ? user.id : null, user ? user.name : null, ipHash, now, now).run();
+    return response({ ok: true, id });
+  }
+  if (path === "/api/bugs/fixed" && request.method === "GET") {
+    const rows = await env.DB.prepare("SELECT title, game, category, updated_at FROM bug_reports WHERE status = 'fixed' ORDER BY updated_at DESC LIMIT 25").all();
+    const open = await env.DB.prepare("SELECT COUNT(*) AS c FROM bug_reports WHERE status = 'open'").first();
+    return response({ fixed: rows.results || [], open: open ? open.c : 0 }, 200, { "cache-control": "public, max-age=60" });
+  }
+  if (path === "/api/bugs" && request.method === "GET") {
+    requireAdmin(user, env);
+    const rows = await env.DB.prepare("SELECT id, title, game, category, description, steps, browser, page_url, contact, reporter_id, reporter_name, status, admin_note, created_at, updated_at FROM bug_reports ORDER BY created_at DESC LIMIT 1000").all();
+    return response({ reports: rows.results || [] });
+  }
+  const bugAction = path.match(/^\/api\/bugs\/([a-f0-9-]{36})(\/delete)?$/);
+  if (bugAction && request.method === "POST") {
+    ensureWriteOrigin(request, env);
+    requireAdmin(user, env);
+    if (bugAction[2]) {
+      await env.DB.prepare("DELETE FROM bug_reports WHERE id = ?").bind(bugAction[1]).run();
+      return response({ ok: true });
+    }
+    const data = await request.json();
+    if (!BUG_STATUSES.has(data.status)) throw new HttpError(400, "Invalid status.");
+    const note = typeof data.note === "string" ? data.note.trim().slice(0, 1000) || null : null;
+    const result = await env.DB.prepare("UPDATE bug_reports SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?").bind(data.status, note, Date.now(), bugAction[1]).run();
+    if (!result.meta.changes) throw new HttpError(404, "Report not found.");
+    return response({ ok: true });
+  }
   if (path === "/api/me" && request.method === "GET") return response({ user: user ? { id: user.id, name: user.name, admin: (env.ADMIN_DISCORD_IDS || "").split(",").includes(user.id) } : null });
   if (path === "/api/me/themes" && request.method === "GET") {
     requireUser(user);
@@ -338,16 +521,61 @@ async function route(request, env, ctx) {
     return response({ usage });
   }
   if (path === "/api/beta-testers" && request.method === "GET") {
-    const canFetch = Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_GUILD_ID && env.DISCORD_BETA_ROLE_ID);
-    const stored = await storedBetaTesters(env);
-    if (stored && (!canFetch || Date.now() - stored.updatedAt < BETA_TESTERS_MAX_AGE)) {
-      return response({ testers: stored.testers, configured: true }, 200, { "cache-control": "public, max-age=300" });
+    return roleMembersResponse(request, env, "beta_testers", env.DISCORD_BETA_ROLE_ID);
+  }
+  if (path === "/api/webporters" && request.method === "GET") {
+    return roleMembersResponse(request, env, "webporters", env.DISCORD_WEBPORTER_ROLE_ID);
+  }
+  if (path === "/api/poll" && request.method === "GET") {
+    const voteAnon = cookies(request).tw_vote_anon || null;
+    return response(await pollState(env, user, user ? user.id : (voteAnon ? `anon:${voteAnon}` : null), voteAnon, await voteIpHash(env, request)));
+  }
+  if (path === "/api/vote" && request.method === "POST") {
+    ensureWriteOrigin(request, env);
+    await limitIpWrite(env, request, "vote");
+    const data = await request.json();
+    const optionId = Number(data.option);
+    const poll = await env.DB.prepare("SELECT * FROM polls WHERE active = 1 ORDER BY id DESC LIMIT 1").first();
+    if (!poll) throw new HttpError(404, "No active poll.");
+    const option = await env.DB.prepare("SELECT * FROM poll_options WHERE id = ? AND poll_id = ?").bind(Number.isFinite(optionId) ? optionId : -1, poll.id).first();
+    if (!option) throw new HttpError(400, "Invalid option.");
+    const ipHash = await voteIpHash(env, request);
+    const voteAnon = cookies(request).tw_vote_anon || null;
+    let anonKey = voteAnon;
+    let setCookie = null;
+    if (!anonKey) {
+      anonKey = crypto.randomUUID();
+      setCookie = `tw_vote_anon=${anonKey}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=31536000`;
     }
-    if (!canFetch) {
-      return response({ testers: [], configured: false }, 200, { "cache-control": "public, max-age=60" });
+    const voterKey = user ? user.id : `anon:${anonKey}`;
+    const existing = await env.DB.prepare("SELECT user_id FROM votes WHERE poll_id = ? AND (user_id = ? OR anon_key = ?)").bind(poll.id, voterKey, anonKey).first();
+    let alreadyVoted = Boolean(existing);
+    let upgraded = false;
+    if (existing && user && existing.user_id === `anon:${anonKey}`) {
+      await env.DB.prepare("DELETE FROM votes WHERE poll_id = ? AND user_id = ?").bind(poll.id, existing.user_id).run();
+      alreadyVoted = false;
+      upgraded = true;
     }
-    const testers = await refreshBetaTesters(env);
-    return response({ testers, configured: true }, 200, { "cache-control": "public, max-age=300" });
+    let ipLimited = false;
+    if (!alreadyVoted && !upgraded && !user && await ipVoteCount(env, poll.id, ipHash) >= ANON_IP_VOTE_CAP) {
+      ipLimited = true;
+      alreadyVoted = true;
+    }
+    if (!alreadyVoted) {
+      const insert = await env.DB.prepare("INSERT INTO votes (poll_id, user_id, option_id, anon_key, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (poll_id, user_id) DO NOTHING").bind(poll.id, voterKey, option.id, anonKey, ipHash, Date.now()).run();
+      alreadyVoted = insert.meta.changes === 0;
+    }
+    return response({ ...(await pollState(env, user, voterKey, anonKey, ipHash)), alreadyVoted, ipLimited }, 200, setCookie ? { "set-cookie": setCookie } : {});
+  }
+  if (path === "/api/vote/reset" && request.method === "POST") {
+    ensureWriteOrigin(request, env);
+    requireAdmin(user, env);
+    const poll = await env.DB.prepare("SELECT * FROM polls WHERE active = 1 ORDER BY id DESC LIMIT 1").first();
+    const voteAnon = cookies(request).tw_vote_anon || null;
+    if (poll) {
+      await env.DB.prepare("DELETE FROM votes WHERE poll_id = ? AND (user_id = ? OR user_id = ? OR anon_key = ?)").bind(poll.id, user.id, `anon:${voteAnon || ""}`, voteAnon || "").run();
+    }
+    return response(await pollState(env, user, user.id, voteAnon));
   }
   if (path === "/api/themes/usage" && request.method === "POST") {
     ensureWriteOrigin(request, env);
@@ -573,8 +801,13 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
-    if (env.DISCORD_BOT_TOKEN && env.DISCORD_GUILD_ID && env.DISCORD_BETA_ROLE_ID && env.DB) {
-      ctx.waitUntil(refreshBetaTesters(env).catch(error => console.error("Beta tester refresh failed", error)));
+    if (env.DISCORD_BOT_TOKEN && env.DISCORD_GUILD_ID && env.DB) {
+      if (env.DISCORD_BETA_ROLE_ID) {
+        ctx.waitUntil(refreshRoleMembers(env, "beta_testers", env.DISCORD_BETA_ROLE_ID).catch(error => console.error("Beta tester refresh failed", error)));
+      }
+      if (env.DISCORD_WEBPORTER_ROLE_ID) {
+        ctx.waitUntil(refreshRoleMembers(env, "webporters", env.DISCORD_WEBPORTER_ROLE_ID).catch(error => console.error("Webporter refresh failed", error)));
+      }
     }
   }
 };
