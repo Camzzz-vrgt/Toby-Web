@@ -26,7 +26,7 @@ const engine=new Engine(GODOT_CONFIG);
  engine.startGame({onProgress:(cur,total)=>{if(cur>0&&total>0){progress.value=cur;progress.max=total;text.textContent='Loading game… '+Math.round(cur/total*100)+'%';}else{progress.removeAttribute('value');progress.removeAttribute('max');}}}).then(()=>overlay.remove(),fail);
 })();
 </script>
-  <script src="../mobile-controls.js" defer></script>
+  <script src="../mobile-controls.js?v=20261206b" defer></script>
 <script src="../home-button.js"></script>
 </body>
 </html>

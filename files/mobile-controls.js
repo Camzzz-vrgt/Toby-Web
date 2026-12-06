@@ -467,7 +467,9 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) releaseAll();
   });
-  document.body.appendChild(root);
+  // Pages that load this script in <head> have no body yet.
+  if (document.body) document.body.appendChild(root);
+  else document.addEventListener("DOMContentLoaded", () => document.body.appendChild(root), { once: true });
 
   // Fullscreen only renders the fullscreen element's subtree, so a game that
   // fullscreens its canvas or a wrapper hides these controls (appended to
