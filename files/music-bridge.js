@@ -98,19 +98,35 @@
           manifest.groups.forEach(function (group) {
             group.files.forEach(function (name) { keys.add(group.key + '|' + name); });
           });
+          // Per-track silent stand-ins as long as the real song, so sections that follow
+          // the music position (rhythm games, chases) play out instead of stalling.
+          keys.silent = manifest.silent || {};
           return keys;
         }).catch(function () { return null; });
     }
     return knownMusic;
   }
 
+  function silentUrlsFor(keys, key) {
+    var urls = [];
+    var secs = keys && keys.silent && keys.silent[key];
+    if (secs) urls.push(new URL('silent/' + secs + '.ogg', scriptUrl).href);
+    urls.push(new URL('silent-music.ogg', scriptUrl).href);
+    return urls;
+  }
+
+  function firstOk(urls, fallback) {
+    if (!urls.length) return Promise.resolve(fallback);
+    return originalFetch(urls[0])
+      .then(function (r) { return r.ok ? r : firstOk(urls.slice(1), fallback); })
+      .catch(function () { return firstOk(urls.slice(1), fallback); });
+  }
+
   function withSilentMusic(response, key, path) {
     if (response.status !== 404) return Promise.resolve(response);
     return removedMusicKeys().then(function (keys) {
       if (!keys || !keys.has(key)) return response;
-      return originalFetch(new URL('silent-music.ogg', scriptUrl).href)
-        .then(function (silent) { return silent.ok ? silent : response; })
-        .catch(function () { return response; });
+      return firstOk(silentUrlsFor(keys, key), response);
     });
   }
 
@@ -121,7 +137,10 @@
     var silentUrl = new URL('silent-music.ogg', scriptUrl).href;
     return removedMusicKeys().then(function (keys) {
       if (!keys || !keys.has(key)) throw new Error('network unavailable');
-      return caches.match(silentUrl).then(function (hit) {
+      var exact = silentUrlsFor(keys, key)[0];
+      return caches.match(exact).then(function (hit) {
+        return hit || caches.match(silentUrl);
+      }).then(function (hit) {
         return hit || originalFetch(silentUrl);
       });
     });
