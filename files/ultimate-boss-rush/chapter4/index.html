@@ -466,7 +466,7 @@ const boot = () => {
   booted = true;
   document.querySelectorAll("#loading-log, #status").forEach(el => { if (el.textContent.trim() === "click to start") el.textContent = ""; });
   let index = document.createElement("script");
-  index.src = "index.js";
+  index.src = "index.js?v=20261206";
   document.body.appendChild(index);
   let runner = document.createElement("script");
   runner.src = "runner.js";

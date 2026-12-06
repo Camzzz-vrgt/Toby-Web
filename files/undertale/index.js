@@ -124,6 +124,8 @@ var Module = {
 };
 Module.setStatus("Downloading...");
 window.onerror = function (event) {
+  // Once the game is running, stray errors (e.g. on tab switch/sleep) must not cover it.
+  if (Module.calledRun) return;
   // TODO: do not warn on ok events like simulating an infinite loop or exitStatus
   Module.setStatus("Exception thrown, see JavaScript console");
   spinnerElement.style.display = "none";
@@ -886,7 +888,7 @@ if (/Android|iPhone|iPod/i.test(navigator.userAgent)) {
 document.addEventListener("visibilitychange", (event) => {
   if (document.visibilityState != "visible") {
     pause();
-  } else if (isMultiplayer()) {
+  } else if (typeof isMultiplayer === "function" && isMultiplayer()) {
     resume();
   }
 });

@@ -21,33 +21,33 @@
 			for (let i = 0; i < info.parts; i++) {
 				urls.push(name + '.part' + String(i).padStart(3, '0'));
 			}
-			// Start all downloads now, consume them in order.
-			const pending = urls.map((u) => origFetch(u).then((r) => {
-				if (!r.ok) {
-					throw new Error('Failed to load ' + u + ' (' + r.status + ')');
+			// Download every part (retrying dropped connections, including mid-body
+			// failures), then hand the engine one stream in order.
+			const fetchPart = async (u) => {
+				let lastError;
+				for (let attempt = 0; attempt < 5; attempt++) {
+					try {
+						const r = await origFetch(u, attempt ? { cache: 'reload' } : undefined);
+						if (!r.ok) {
+							throw new Error('Failed to load ' + u + ' (' + r.status + ')');
+						}
+						return new Uint8Array(await r.arrayBuffer());
+					} catch (e) {
+						lastError = e;
+						await new Promise((res) => setTimeout(res, 500 * 2 ** attempt));
+					}
 				}
-				return r.body.getReader();
-			}));
+				throw lastError;
+			};
+			const pending = urls.map(fetchPart);
 			let idx = 0;
-			let reader = null;
 			const stream = new ReadableStream({
 				async pull(controller) {
-					while (true) {
-						if (!reader) {
-							if (idx >= pending.length) {
-								controller.close();
-								return;
-							}
-							reader = await pending[idx++];
-						}
-						const { done, value } = await reader.read();
-						if (done) {
-							reader = null;
-							continue;
-						}
-						controller.enqueue(value);
+					if (idx >= pending.length) {
+						controller.close();
 						return;
 					}
+					controller.enqueue(await pending[idx++]);
 				},
 			});
 			const headers = new Headers({
