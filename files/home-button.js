@@ -361,4 +361,44 @@
     window.addEventListener("pointerdown", tryResume, true);
     window.addEventListener("keydown", tryResume, true);
   })();
+  // GameMaker's game_end() (UNDERTALE closes itself after Flowey takes the souls, when you
+  // die to Omega Flowey, at the end of a route; DELTARUNE at chapter ends) just stops the
+  // runner in a browser, leaving a frozen black canvas. Detect it and offer to reopen.
+  (() => {
+    let draws = 0;
+    for (const proto of [window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean).map(c => c.prototype)) {
+      for (const name of ["drawArrays", "drawElements", "clear"]) {
+        const original = proto[name];
+        proto[name] = function () { draws++; return original.apply(this, arguments); };
+      }
+    }
+    let shown = false;
+    const showReopen = () => {
+      if (shown) return;
+      shown = true;
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#fff;font:16px monospace;text-align:center";
+      box.innerHTML = '<div style="max-width:440px;padding:20px;border:2px solid #fff;background:#000">'
+        + '<p style="margin:0 0 12px">The game closed itself.</p>'
+        + '<p style="margin:0 0 16px;opacity:.8">Some games do this on purpose at certain story moments. Reopen it to continue - your save is kept.</p>'
+        + '<button type="button" style="font:inherit;padding:8px 18px;background:#fff;color:#000;border:0;cursor:pointer">Reopen</button></div>';
+      box.querySelector("button").addEventListener("click", () => location.reload());
+      document.body.appendChild(box);
+    };
+    let idle = 0, lastDraws = 0, wrapped = false;
+    setInterval(() => {
+      const M = window.Module;
+      if (!M || !M.calledRun || typeof window.GM_pause !== "function") return;
+      if (!wrapped) {
+        wrapped = true;
+        const onExit = M.onExit;
+        M.onExit = function () { setTimeout(showReopen, 1500); if (onExit) return onExit.apply(this, arguments); };
+      }
+      const menu = document.getElementById("pauseMenuContainer");
+      const busy = document.hidden || (menu && !menu.hidden) || lastDraws === 0;
+      idle = draws === lastDraws && !busy ? idle + 1 : 0;
+      if (draws !== lastDraws) lastDraws = draws;
+      if (idle >= 4) showReopen();
+    }, 1000);
+  })();
 })();
