@@ -1,6 +1,14 @@
 (() => {
   "use strict";
 
+  // Request persistent storage so browsers don't evict game saves (IndexedDB/
+  // localStorage) under disk pressure. Without this, ChromeOS and low-storage
+  // devices silently wipe saves - the root cause of the save-loss reports.
+  // Best-effort: resolves false where heuristics deny it, throws nowhere.
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+
   // Mobile viewport centering fix — runs even when the on-screen controls
   // are disabled. Game pages center their canvas with vh/percent heights,
   // but on mobile the layout viewport includes the hidden URL-bar area, so

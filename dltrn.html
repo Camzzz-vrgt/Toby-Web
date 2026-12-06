@@ -8265,6 +8265,11 @@
       return id.split("/").pop().replace(/[-_]/g, " ");
     }
 
+    if (navigator.storage && navigator.storage.persist) {
+      // Ask the browser not to evict game saves/offline data under disk pressure.
+      navigator.storage.persist().catch(() => {});
+    }
+
     async function refreshOfflineStorageLine() {
       const el = document.getElementById("offline-storage-line");
       if (!offlineSupported()) {
