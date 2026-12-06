@@ -5197,6 +5197,11 @@
           <img data-vs="ZmlsZXMvc3BhbXRvbi1zdWJwbG90L2ljb24ucG5n" alt="S​p‌a‍m⁠t​o‌n S​u‌b‍p⁠l​o‌t">
           <span>S​p‌a‍m⁠t​o‌n S​u‌b‍p⁠l​o‌t</span>
         </button>
+        <button class="game-card sound-target" data-category="z9x" onclick="openJaronaSimulator()">
+          <span class="new-badge">NEW</span>
+          <img data-vs="ZmlsZXMvamFyb25hLXNpbXVsYXRvci9pY29uLnBuZw==" alt="D​e‌l‍t⁠a​r‌u‍n⁠e: J⁠a​r‌o‍n⁠a S‍i⁠m​u‌l‍a⁠t​o‌r">
+          <span>D​e‌l‍t⁠a​r‌u‍n⁠e: J⁠a​r‌o‍n⁠a S‍i⁠m​u‌l‍a⁠t​o‌r</span>
+        </button>
         <button class="game-card sound-target" data-category="z9x" onclick="loadForecasted()">
           <span class="new-badge">NEW</span>
           <img data-vs="ZmlsZXMvZGVsdGFydW5lLWZvcmVjYXN0ZWQvaWNvbi5wbmc=" alt="D​E‌L‍T⁠A​R‌U‍N⁠E: Forecasted">
@@ -8338,6 +8343,11 @@
       return id.split("/").pop().replace(/[-_]/g, " ");
     }
 
+    if (navigator.storage && navigator.storage.persist) {
+      // Ask the browser not to evict game saves/offline data under disk pressure.
+      navigator.storage.persist().catch(() => {});
+    }
+
     async function refreshOfflineStorageLine() {
       const el = document.getElementById("offline-storage-line");
       if (!offlineSupported()) {
@@ -10806,6 +10816,10 @@
 
     function loadVerityInsteadOfSpamton() {
       loadRemotePage(FILES_BASE + atob("dmVyaXR5LWluc3RlYWQtb2Ytc3BhbXRvbi9jaGFwdGVyMi9pbmRleC5odG1s"));
+    }
+
+    function openJaronaSimulator() {
+      loadRemotePage(FILES_BASE + atob("amFyb25hLXNpbXVsYXRvci9pbmRleC5odG1s") + "?v=0.1.1");
     }
 
     function openRomanceMod() {
