@@ -317,7 +317,7 @@
       bubbles: true,
       cancelable: true,
       composed: true,
-      repeat: type === "keydown" && held.has(button),
+      repeat: false,
     });
     try {
       Object.defineProperties(event, {
@@ -332,6 +332,16 @@
     dispatchTargets().forEach(t => t.dispatchEvent(makeKeyboardEvent(button, type)));
   };
 
+  // Games that poll input once per frame miss a press and release landing in
+  // the same frame (quick taps on slow phones), so every press is held for a
+  // minimum time before its keyup is sent.
+  const MIN_HOLD_MS = 130;
+  const pressedAt = new Map();
+  const releaseSoon = button => {
+    const elapsed = performance.now() - (pressedAt.get(button) || 0);
+    setTimeout(() => release(button), Math.max(45, MIN_HOLD_MS - elapsed));
+  };
+
   const release = button => {
     if (!held.has(button)) return;
     held.delete(button);
@@ -342,6 +352,7 @@
   const pressButton = (button, pointerId) => {
     if (held.has(button)) return;
     held.set(button, pointerId);
+    pressedAt.set(button, performance.now());
     button.classList.add("is-pressed");
     send(button, "keydown");
     send(button, "keypress");
@@ -356,10 +367,10 @@
     });
     button.addEventListener("pointerup", event => {
       event.preventDefault();
-      setTimeout(() => release(button), 45);
+      releaseSoon(button);
     });
-    button.addEventListener("pointercancel", () => release(button));
-    button.addEventListener("lostpointercapture", () => release(button));
+    button.addEventListener("pointercancel", () => releaseSoon(button));
+    button.addEventListener("lostpointercapture", () => releaseSoon(button));
     button.addEventListener("contextmenu", event => event.preventDefault());
   });
 
@@ -373,10 +384,10 @@
     });
     button.addEventListener("pointerup", event => {
       event.preventDefault();
-      setTimeout(() => release(button), 45);
+      releaseSoon(button);
     });
-    button.addEventListener("pointercancel", () => release(button));
-    button.addEventListener("lostpointercapture", () => release(button));
+    button.addEventListener("pointercancel", () => releaseSoon(button));
+    button.addEventListener("lostpointercapture", () => releaseSoon(button));
     button.addEventListener("contextmenu", event => event.preventDefault());
   });
 
@@ -392,6 +403,7 @@
   const setDirection = (button, active) => {
     if (active && !held.has(button)) {
       held.set(button, stickPointer);
+      pressedAt.set(button, performance.now());
       send(button, "keydown");
     } else if (!active) {
       release(button);
@@ -456,4 +468,26 @@
     if (document.hidden) releaseAll();
   });
   document.body.appendChild(root);
+
+  // Fullscreen only renders the fullscreen element's subtree, so a game that
+  // fullscreens its canvas or a wrapper hides these controls (appended to
+  // body). A bare canvas can't hold children, so fullscreen the document
+  // instead; for wrappers, move the controls inside the fullscreen element.
+  const redirectFullscreen = name => {
+    const original = Element.prototype[name];
+    if (!original) return;
+    Element.prototype[name] = function (...args) {
+      const root = document.documentElement;
+      return original.apply(this instanceof HTMLCanvasElement ? root : this, args);
+    };
+  };
+  redirectFullscreen("requestFullscreen");
+  redirectFullscreen("webkitRequestFullscreen");
+  const keepControlsVisible = () => {
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    const host = fs && fs !== document.documentElement && !(fs instanceof HTMLCanvasElement) ? fs : document.body;
+    if (root.parentNode !== host) host.appendChild(root);
+  };
+  document.addEventListener("fullscreenchange", keepControlsVisible);
+  document.addEventListener("webkitfullscreenchange", keepControlsVisible);
 })();

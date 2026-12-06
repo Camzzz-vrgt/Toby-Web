@@ -422,7 +422,7 @@ function mergeFiles(fileParts) {
   function getParts(file, start, end) {
       let parts = [];
       for (let i = start; i <= end; i++) {
-          parts.push(file + ".part" + i + (file === "game.unx" ? "?v=dragon-full-chapter-1" : ""));
+          parts.push(file + ".part" + i + (file === "game.unx" ? "?v=dragon-render-fix" : "?v=dragon-ag-v2"));
       }
       return parts;
   }
@@ -505,7 +505,7 @@ function mergeFiles(fileParts) {
         });
 
         let runner = document.createElement("script");
-        runner.src = "runner.js";
+        runner.src = "runner.js?v=dragon-ag-v2";
         document.body.appendChild(runner);
       };
       // Audio-gated intro: the AudioContext clock stays suspended until a user
