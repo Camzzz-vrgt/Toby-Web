@@ -1291,6 +1291,7 @@ function mergeFiles(fileParts) {
                 const boot = () => {
                     if (booted) return;
                     booted = true;
+                    document.querySelectorAll("#loading-log, #status").forEach(el => { if (el.textContent.trim() === "click to start") el.textContent = ""; });
                     let runnerScript = document.createElement("script");
                     runnerScript.src = "runner.js";
                     document.body.appendChild(runnerScript);

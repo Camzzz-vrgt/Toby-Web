@@ -1203,6 +1203,7 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
             const boot = () => {
                 if (booted) return;
                 booted = true;
+                document.querySelectorAll("#loading-log, #status").forEach(el => { if (el.textContent.trim() === "click to start") el.textContent = ""; });
                 startRunner().catch((error) => {
                     console.error("Unable to prepare game archive:", error);
                     Module.setStatus("Unable to load game archive.");

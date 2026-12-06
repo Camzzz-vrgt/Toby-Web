@@ -143,6 +143,22 @@
         get: () => NATIVE_GAME_HEIGHT
       });
 
+      // The game sizes its window as a whole multiple of 640x480 that fits the display;
+      // on phones (display < 640px wide) that multiple is 0 and the game renders a 0x0
+      // window. Report a display at least 2x the native size; outer scaling is CSS.
+      ["width", "availWidth"].forEach(k => {
+        const real = screen[k];
+        Object.defineProperty(screen, k, { configurable: true, get: () => Math.max(real, NATIVE_GAME_WIDTH * 2) });
+      });
+      ["height", "availHeight"].forEach(k => {
+        const real = screen[k];
+        Object.defineProperty(screen, k, { configurable: true, get: () => Math.max(real, NATIVE_GAME_HEIGHT * 2) });
+      });
+
+      // The runner scales its surfaces by devicePixelRatio, which combined with the fixed
+      // 640x480 innerWidth/innerHeight above renders nothing on high-DPI phones.
+      Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => 1 });
+
       canvasElement.addEventListener("click", () => canvasElement.focus());
 
 
@@ -751,6 +767,12 @@
       }
 
       function onGameSetWindowSize(width, height) {
+        // Mobile user agents make the runner report a 0x0 window, which left the canvas
+        // with no drawing buffer (black / squeezed into a corner on phones).
+        if (!(width > 0 && height > 0)) {
+          width = NATIVE_GAME_WIDTH;
+          height = NATIVE_GAME_HEIGHT;
+        }
         startingWidth = width;
         startingHeight = height;
         startingAspect = startingWidth / startingHeight;

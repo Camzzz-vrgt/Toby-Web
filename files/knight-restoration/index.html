@@ -456,6 +456,7 @@ function mergeFiles(fileParts) {
       const boot = () => {
         if (booted) return;
         booted = true;
+        document.querySelectorAll("#loading-log, #status").forEach(el => { if (el.textContent.trim() === "click to start") el.textContent = ""; });
         let index = document.createElement("script");
         index.src = "index.js";
         document.body.appendChild(index);
