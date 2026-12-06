@@ -18,16 +18,17 @@ if (typeof crossOriginIsolated !== "undefined" && !crossOriginIsolated && !sessi
 }
 </script>
 <script src="../runner-coi.js"></script>
+<script src="coi-serviceworker.js"></script>
 </head>
 <body>
 <canvas id="canvas" width="896" height="540">Your browser does not support canvas.</canvas>
 <div id="status"><h2>Deltarune: Lightners Live Plus</h2><div id="status-text">Loading Godot web runtime…</div><progress id="status-progress"></progress><div id="status-notice"></div><div class="small">Game data: original extracted Godot PCK</div></div>
 <script src="../gm-parts-bridge.js"></script>
 <script>TobyPartBridge({ "index.pck": ["index.pck.part1", "index.pck.part2", "index.pck.part3", "index.pck.part4", "index.pck.part5", "index.pck.part6", "index.pck.part7", "index.pck.part8", "index.pck.part9", "index.pck.part10"], "index.side.wasm": ["index.side.wasm.part1", "index.side.wasm.part2", "index.side.wasm.part3"] });</script>
-<script src="index.js"></script>
+<script src="index.js?v=threadsrestore"></script>
 <script>
-const GODOT_CONFIG={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":152585384,"index.wasm":37686550},"focusCanvas":true,"gdextensionLibs":["libgodotmidi.web.template_release.wasm32.wasm"],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED=false;
+const GODOT_CONFIG={"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":152585384,"index.wasm":1605674},"focusCanvas":true,"gdextensionLibs":["libgodotmidi.web.template_release.wasm32.wasm"],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED=true;
 const engine=new Engine(GODOT_CONFIG);
 (function(){
  const overlay=document.getElementById('status'), progress=document.getElementById('status-progress'), notice=document.getElementById('status-notice'), text=document.getElementById('status-text');
@@ -37,7 +38,7 @@ const engine=new Engine(GODOT_CONFIG);
  engine.startGame({onProgress:(cur,total)=>{if(cur>0&&total>0){progress.value=cur;progress.max=total;text.textContent='Loading game… '+Math.round(cur/total*100)+'%';}else{progress.removeAttribute('value');progress.removeAttribute('max');}}}).then(()=>overlay.remove(),fail);
 })();
 </script>
-<script src="../mobile-controls.js?v=20261206b"></script>
-<script src="../home-button.js?v=20261206c"></script>
+<script src="../mobile-controls.js"></script>
+<script src="../home-button.js"></script>
 </body>
 </html>
