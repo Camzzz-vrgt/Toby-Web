@@ -203,15 +203,12 @@ export class PresenceRoom {
         (attachment.version !== 3 && attachment.version !== 4) ||
         !attachment.clientId
       ) continue;
-      /* Per-IP backstop so spam sockets minted before the cap existed get
-       * culled on the next broadcast rather than lingering until expiry. */
-      const ip = attachment.ip || "unknown";
-      const ipCount = ipCounts.get(ip) || 0;
-      if (ipCount >= MAX_PER_IP) {
-        try { socket.close(1008, "Too many connections from your network"); } catch { /* already closing */ }
-        continue;
-      }
-      ipCounts.set(ip, ipCount + 1);
+      /* NOTE: no per-IP culling here. Evicting verified sockets mid-session
+       * made eviction order arbitrary, so users behind shared NATs got kicked
+       * on every broadcast and the counter visibly flickered. The cap is
+       * enforced once at hello time instead; sockets already inside stay
+       * stable until they disconnect or go stale. */
+      ipCounts.set(attachment.ip || "unknown", 1);
       if (attachment.themeId === "toothpaste-browser" && attachment.version !== 4) {
         try { socket.close(1008, "Refresh the page"); } catch { /* already closing */ }
         continue;
