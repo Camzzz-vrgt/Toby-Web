@@ -60,7 +60,7 @@
     ];
 
     setStatus("Loading the engine...", 0, 1);
-    worker = new Worker("worker.js");
+    worker = new Worker("worker.js?v=st1");
     worker.addEventListener("message", (event) => {
       const message = event.data || {};
       if (message.type === "werr") {
@@ -71,7 +71,6 @@
         setStatus(`Installing game data (${message.index}/${message.of})...`, message.index, message.of);
       } else if (message.type === "ready") {
         setStatus("Ready. Click start.", 1, 1);
-        loading.hidden = true;
         startButton.hidden = false;
         startButton.disabled = false;
       } else if (message.type === "startedRunner") {
