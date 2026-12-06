@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+ <script>
+    (function () {
+      if (/[?&]debug\b/.test(location.search)) return;
+      var noop = function () {};
+      console.log = noop;
+      console.info = noop;
+      console.debug = noop;
+      console.warn = noop;
+      console.error = noop; 
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deltarune Jarona Simulator</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Largest 16:9 box that fits inside the window.
+       CSS only scales the finished picture; the render resolution is set in the script. */
+    #unity-canvas {
+      display: block;
+      aspect-ratio: 16 / 9;
+      width: min(100vw, 177.7778vh);
+      height: auto;
+      background: #000;
+      outline: none;
+    }
+    #loading {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 40%;
+      height: 8px;
+      border: 1px solid #fff;
+    }
+    #loading-fill {
+      width: 0%;
+      height: 100%;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
+  <div id="loading"><div id="loading-fill"></div></div>
+
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    var fill = document.querySelector("#loading-fill");
+    var loading = document.querySelector("#loading");
+
+    // ---- Settings ----------------------------------------------------------
+    var HIGH_HEIGHT = 1080;
+    var LOW_HEIGHT = 720;
+    // If the browser runs below this FPS, drop to LOW_HEIGHT.
+    // If your game uses Application.targetFrameRate = 30, set this to 25.
+    var MIN_FPS = 50;
+
+    function setRenderHeight(h) {
+      canvas.width = Math.round(h * 16 / 9);
+      canvas.height = h;
+    }
+
+    // ---- Weak machine detection --------------------------------------------
+    function gpuName() {
+      try {
+        var c = document.createElement("canvas");
+        var gl = c.getContext("webgl2") || c.getContext("webgl");
+        if (!gl) return "";
+        var ext = gl.getExtension("WEBGL_debug_renderer_info");
+        var name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        var lose = gl.getExtension("WEBGL_lose_context");
+        if (lose) lose.loseContext();
+        return name || "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    var gpu = gpuName();
+    // Older Intel integrated graphics (HD 4600 on a 4th gen i5, HD/UHD 6xx...) and software renderers.
+    var weakGpu =
+      /SwiftShader|llvmpipe|Basic Render/i.test(gpu) ||
+      (/Intel/i.test(gpu) && !/Arc|Iris\(R\) Xe|Iris Xe/i.test(gpu));
+
+    var memGB = navigator.deviceMemory || 8;
+    var cores = navigator.hardwareConcurrency || 8;
+
+    var lowered = weakGpu || memGB <= 4 || cores <= 2;
+    setRenderHeight(lowered ? LOW_HEIGHT : HIGH_HEIGHT);
+
+    // ---- FPS watchdog ------------------------------------------------------
+    // Still at 1080p but running slow (for example after going fullscreen)? Drop to 720p.
+    function measureFps(ms, done) {
+      var frames = 0, start = performance.now();
+      function tick(now) {
+        frames++;
+        if (now - start < ms) requestAnimationFrame(tick);
+        else done(frames * 1000 / (now - start));
+      }
+      requestAnimationFrame(tick);
+    }
+
+    var watchTimer = null;
+    function watch(delay) {
+      if (lowered) return;
+      clearTimeout(watchTimer);
+      watchTimer = setTimeout(function () {
+        if (lowered || document.hidden) return;
+        measureFps(3000, function (fps) {
+          if (!lowered && fps < MIN_FPS) {
+            lowered = true;
+            setRenderHeight(LOW_HEIGHT);
+          }
+        });
+      }, delay);
+    }
+
+    // Entering/leaving fullscreen resizes the page: check again.
+    window.addEventListener("resize", function () { watch(2000); });
+
+    // ---- Unity -------------------------------------------------------------
+    var buildUrl = "Build";
+    var config = {
+      dataUrl: buildUrl + "/Deltarune Jarona Sim 0.1.1 v17 ACTUAL UPLOAD VERSION.data.br",
+      frameworkUrl: buildUrl + "/Deltarune Jarona Sim 0.1.1 v17 ACTUAL UPLOAD VERSION.framework.js.br",
+      codeUrl: buildUrl + "/Deltarune Jarona Sim 0.1.1 v17 ACTUAL UPLOAD VERSION.wasm.br",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "ETERNALMERCENARY",
+      productName: "Deltarune Jarona Simulator",
+      productVersion: "0.1.1",
+      matchWebGLCanvasSize: false,
+      devicePixelRatio: 1
+    };
+
+    canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+
+    var script = document.createElement("script");
+    script.src = buildUrl + "/Deltarune Jarona Sim 0.1.1 v17 ACTUAL UPLOAD VERSION.loader.js";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        fill.style.width = (progress * 100) + "%";
+      }).then(function () {
+        loading.style.display = "none";
+        canvas.focus();
+        // Skip the warm-up seconds (shader compiling etc.) before judging speed.
+        watch(8000);
+      }).catch(function (message) {
+        alert(message);
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+  <script src="../home-button.js"></script>
+  <script src="../mobile-controls.js"></script>
+</body>
+</html>
