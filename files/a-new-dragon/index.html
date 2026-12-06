@@ -402,13 +402,13 @@
   function getParts(file, start, end) {
       let parts = [];
       for (let i = start; i <= end; i++) {
-          parts.push(file + ".part" + i + (file === "game.unx" ? "?v=dragon-audio-files-1" : ""));
+          parts.push(file + ".part" + i + (file === "game.unx" ? "?v=dragon-full-chapter-1" : ""));
       }
       return parts;
   }
 
   Promise.all([
-    mergeFiles(getParts("game.unx", 1, 8)),
+    mergeFiles(getParts("game.unx", 1, 11)),
     mergeFiles(getParts("runner.data", 1, 2))
 ]).then(([gameunx, runnerdata]) => {
       window.gameUnxUrl = gameunx;
@@ -434,11 +434,11 @@
           return originalOpen.call(this, method, url, ...rest);
       };
       let index = document.createElement("script");
-      index.src = "index.js";
+      index.src = "index.js?v=dragon-full-chapter-1";
       index.onload = function () {
         Module.preRun.push(function () {
           Module.addRunDependency("a-new-dragon-sounds");
-          fetch("audio-files.txt?v=dragon-audio-files-1")
+          fetch("audio-files.txt?v=dragon-full-chapter-1")
             .then(function (response) {
               if (!response.ok) throw new Error("Could not load A New Dragon sound list");
               return response.text();
@@ -447,7 +447,7 @@
               const names = text.trim().split(/\s+/);
               Module.FS_createPath("/assets", "Exported_Sounds", true, true);
               return Promise.all(names.map(function (name) {
-                return fetch("Exported_Sounds/" + name + "?v=dragon-audio-files-1")
+                return fetch("Exported_Sounds/" + name + "?v=dragon-full-chapter-1")
                   .then(function (response) {
                     if (!response.ok) throw new Error("Could not load " + name + ": " + response.status);
                     return response.arrayBuffer();
@@ -488,7 +488,20 @@
         runner.src = "runner.js";
         document.body.appendChild(runner);
       };
-      document.body.appendChild(index);
+      // Audio-gated intro: the AudioContext clock stays suspended until a user
+      // gesture (autoplay policy). Boot on gesture so the intro can't stall.
+      let booted = false;
+      const boot = () => {
+        if (booted) return;
+        booted = true;
+        document.body.appendChild(index);
+      };
+      const spinnerEl = document.getElementById("spinner");
+      if (spinnerEl) spinnerEl.style.display = "none";
+      const statusEl = document.getElementById("status");
+      if (statusEl) statusEl.textContent = "click to start";
+      window.addEventListener("pointerdown", boot, { once: true });
+      window.addEventListener("keydown", boot, { once: true });
   }).catch(error => {
       console.error("Failed to merge files:", error);
   });

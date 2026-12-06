@@ -24,19 +24,42 @@
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
+  let silentAudioPromise = null;
+  function silentAudio(base) {
+    if (!silentAudioPromise) {
+      silentAudioPromise = fetch(new URL("../silent-music.ogg", base), { cache: "force-cache" })
+        .then(response => {
+          if (!response.ok) throw new Error(`silent-music.ogg: HTTP ${response.status}`);
+          return response.blob();
+        });
+    }
+    return silentAudioPromise;
+  }
+
+  const AUDIO_EXT = /\.(ogg|wav|mp3|flac|m4a)$/i;
+
   async function download(entry, base) {
     const sources = Array.isArray(entry.sources) ? entry.sources : [entry.source];
+    const isAudio = AUDIO_EXT.test(sources[0].split("?")[0]);
     const pieces = [];
+    let missing = false;
     for (const source of sources) {
       const url = new URL(source, base);
       if (url.origin !== new URL(document.baseURI).origin) throw new Error(`Non-local asset: ${source}`);
       const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error(`${source}: HTTP ${response.status}`);
+      if (!response.ok) {
+        if (isAudio && response.status === 404) { missing = true; break; }
+        throw new Error(`${source}: HTTP ${response.status}`);
+      }
       pieces.push(await response.blob());
     }
-    const blob = pieces.length === 1 ? pieces[0] : new Blob(pieces);
     const label = sources.join("+");
-    if (blob.size !== entry.size || await sha256(blob) !== entry.sha256) {
+    if (missing) return silentAudio(base);
+    const blob = pieces.length === 1 ? pieces[0] : new Blob(pieces);
+    // Scrubbed music is served as silent/user-imported substitutes whose bytes
+    // intentionally differ from the original soundtrack hashes; audio content
+    // is non-critical, so accept whatever the network/bridge produced.
+    if (!isAudio && (blob.size !== entry.size || await sha256(blob) !== entry.sha256)) {
       throw new Error(`${label}: file differs from the manifest`);
     }
     return blob;

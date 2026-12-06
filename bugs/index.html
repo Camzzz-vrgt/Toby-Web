@@ -54,6 +54,20 @@
   .empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 48px; text-align: center; color: var(--dim); }
   .empty .soul { width: 40px; height: 40px; }
   .empty p { margin: 0; }
+  .analytics { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; align-content: start; }
+  .panel { padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .panel h3 { margin: 0; font: 18px/1.2 "Monster Friend", monospace; color: var(--yellow); }
+  .panel.wide { grid-column: 1 / -1; }
+  .statline { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--dim); }
+  .statline b { color: var(--white); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .hbar { display: grid; grid-template-columns: minmax(90px, 180px) 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+  .hbar .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+  .hbar .track { height: 14px; background: #ffffff14; position: relative; }
+  .hbar .fill { position: absolute; inset: 0 auto 0 0; background: var(--white); }
+  .hbar .num { color: var(--white); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+  .panel canvas { width: 100%; height: 180px; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--dim); }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
   .gate { flex: 1; display: grid; place-content: center; }
   .gate .box { padding: 40px; max-width: 520px; display: grid; gap: 20px; justify-items: start; }
   .gate h2 { margin: 0; font: 26px/1.2 "Monster Friend", monospace; }
@@ -81,6 +95,7 @@
     <button class="btn" type="button" data-status="all" aria-pressed="false">All <span class="count" data-count="all">0</span></button>
   </nav>
   <span class="grow"></span>
+  <button class="btn" type="button" id="analytics-toggle" aria-pressed="false">Analytics</button>
   <button class="btn" type="button" id="refresh">Refresh</button>
 </div>
 <main id="main">
@@ -251,13 +266,192 @@
     return true;
   }
 
+  // ---------- analytics ----------
+  function normGame(name) {
+    return String(name || "unknown").trim().replace(/\s+/g, " ").toLowerCase();
+  }
+
+  function cssVar(name, fallback) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+
+  function groupCounts(items, keyFn) {
+    const m = new Map();
+    for (const item of items) {
+      const k = keyFn(item);
+      if (!m.has(k)) m.set(k, { count: 0, label: k });
+      m.get(k).count++;
+    }
+    return [...m.values()].sort((a, b) => b.count - a.count);
+  }
+
+  function gameCounts() {
+    const m = new Map();
+    for (const r of state.reports) {
+      const k = normGame(r.game);
+      if (!m.has(k)) m.set(k, { count: 0, label: String(r.game || "unknown").trim() });
+      m.get(k).count++;
+    }
+    return [...m.values()].sort((a, b) => b.count - a.count);
+  }
+
+  function hbars(rows, colorFn) {
+    const max = Math.max(1, ...rows.map(r => r.count));
+    return rows.map((r, i) => `
+      <div class="hbar">
+        <span class="name" title="${esc(r.label)}">${esc(r.label)}</span>
+        <span class="track"><span class="fill" style="width:${(r.count / max * 100).toFixed(1)}%;${colorFn ? `background:${colorFn(r, i)};` : ""}"></span></span>
+        <span class="num">${r.count}</span>
+      </div>`).join("");
+  }
+
+  function dayBuckets() {
+    if (!state.reports.length) return [];
+    const DAY = 86400000;
+    const start = new Date(Math.min(...state.reports.map(r => r.created_at)));
+    start.setHours(0, 0, 0, 0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = [];
+    for (let t = start.getTime(); t <= today.getTime(); t += DAY) days.push({ t, count: 0 });
+    const idx = new Map(days.map((d, i) => [d.t, i]));
+    for (const r of state.reports) {
+      const d = new Date(r.created_at); d.setHours(0, 0, 0, 0);
+      const i = idx.get(d.getTime());
+      if (i != null) days[i].count++;
+    }
+    return days;
+  }
+
+  function drawDailyChart(canvas, days) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth * dpr, h = canvas.clientHeight * dpr;
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    const white = cssVar("--white", "#fff"), dim = cssVar("--dim", "#aaa"), yellow = cssVar("--yellow", "#ff0");
+    ctx.clearRect(0, 0, w, h);
+    if (!days.length) return;
+    const max = Math.max(1, ...days.map(d => d.count));
+    const padL = 24 * dpr, padB = 20 * dpr, padT = 8 * dpr;
+    const chartW = w - padL - 8 * dpr, chartH = h - padT - padB;
+    // gridlines + y labels
+    ctx.fillStyle = dim;
+    ctx.font = `${10 * dpr}px monospace`;
+    ctx.textAlign = "right";
+    for (const frac of [0, 0.5, 1]) {
+      const y = padT + chartH * (1 - frac);
+      ctx.fillStyle = "#ffffff1a";
+      ctx.fillRect(padL, y, chartW, Math.max(1, dpr * 0.6));
+      ctx.fillStyle = dim;
+      ctx.fillText(String(Math.round(max * frac)), padL - 5 * dpr, y + 3 * dpr);
+    }
+    // bars
+    const n = days.length;
+    const slot = chartW / n;
+    const bw = Math.max(dpr, slot * 0.72);
+    const todayT = new Date(); todayT.setHours(0, 0, 0, 0);
+    days.forEach((d, i) => {
+      const x = padL + i * slot + (slot - bw) / 2;
+      const bh = d.count / max * chartH;
+      ctx.fillStyle = d.t === todayT.getTime() ? yellow : white;
+      ctx.fillRect(x, padT + chartH - bh, bw, Math.max(bh, d.count ? dpr : 0));
+    });
+    // x labels: first, middle, last
+    ctx.fillStyle = dim;
+    ctx.textAlign = "center";
+    const fmt = t => { const d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate(); };
+    for (const i of new Set([0, Math.floor(n / 2), n - 1])) {
+      ctx.fillText(fmt(days[i].t), padL + i * slot + slot / 2, h - 5 * dpr);
+    }
+  }
+
+  function renderAnalytics() {
+    const reports = state.reports;
+    const total = reports.length;
+    const open = reports.filter(r => r.status === "open").length;
+    const fixed = reports.filter(r => r.status === "fixed").length;
+    const days = dayBuckets();
+    const spanDays = Math.max(1, days.length);
+    const perDay = (total / spanDays).toFixed(1);
+    const games = gameCounts();
+    const cats = groupCounts(reports, r => KINDS[r.category] || r.category || "other");
+    const statuses = groupCounts(reports, r => STATUS[r.status] || r.status);
+    const stColor = { Open: "var(--yellow)", Fixed: "var(--green)", "Can't reproduce": "var(--orange)", "Won't fix": "var(--dim)" };
+    const browsers = groupCounts(reports, r => {
+      const b = String(r.browser || "");
+      if (/headless/i.test(b)) return "automated checks";
+      if (/CrOS/.test(b)) return "ChromeOS";
+      if (/Android/.test(b)) return "Android";
+      if (/iPhone|iPad/.test(b)) return "iOS";
+      if (/Windows/.test(b)) return "Windows";
+      if (/Mac OS X/.test(b)) return "macOS";
+      if (/Linux/.test(b)) return "Linux";
+      return b ? "other" : "unknown";
+    });
+    const week = 7 * 86400000;
+    const now = Date.now();
+    const last7 = reports.filter(r => now - r.created_at < week).length;
+    const prev7 = reports.filter(r => now - r.created_at >= week && now - r.created_at < 2 * week).length;
+
+    $("main").innerHTML = `
+      <div class="analytics">
+        <section class="box panel wide">
+          <h3>Overview</h3>
+          <div class="statline">
+            <span>Total <b>${total}</b></span>
+            <span>Open <b>${open}</b></span>
+            <span>Fixed <b>${fixed}</b></span>
+            <span>Fix rate <b>${total ? Math.round(fixed / total * 100) : 0}%</b></span>
+            <span>Reports/day <b>${perDay}</b></span>
+            <span>Last 7 days <b>${last7}</b></span>
+            <span>Previous 7 days <b>${prev7}</b></span>
+            <span>Distinct games <b>${games.length}</b></span>
+          </div>
+        </section>
+        <section class="box panel wide">
+          <h3>Reports per day</h3>
+          <canvas id="daily-chart"></canvas>
+          <div class="legend"><span><i style="background:var(--white)"></i>reports</span><span><i style="background:var(--yellow)"></i>today</span></div>
+        </section>
+        <section class="box panel">
+          <h3>Most reported games</h3>
+          ${hbars(games.slice(0, 12))}
+        </section>
+        <section class="box panel">
+          <h3>By kind</h3>
+          ${hbars(cats)}
+        </section>
+        <section class="box panel">
+          <h3>By status</h3>
+          ${hbars(statuses, r => stColor[r.label] || "var(--white)")}
+        </section>
+        <section class="box panel">
+          <h3>By reporter platform</h3>
+          ${hbars(browsers)}
+        </section>
+      </div>`;
+    drawDailyChart($("daily-chart"), days);
+  }
+
+  let analyticsOn = false;
+  function showAnalytics(on) {
+    analyticsOn = on;
+    $("analytics-toggle").setAttribute("aria-pressed", String(on));
+    $("tabs").style.visibility = on ? "hidden" : "";
+    if (on) renderAnalytics();
+    else renderBoard();
+  }
+
+  $("analytics-toggle").addEventListener("click", () => showAnalytics(!analyticsOn));
+  window.addEventListener("resize", () => { if (analyticsOn && $("daily-chart")) drawDailyChart($("daily-chart"), dayBuckets()); });
+
   $("tabs").addEventListener("click", e => {
     const b = e.target.closest("[data-status]");
     if (!b) return;
     state.filter = b.dataset.status;
     renderRows();
   });
-  $("refresh").addEventListener("click", async () => { if (await load()) toast("Up to date"); });
+  $("refresh").addEventListener("click", async () => { if (await load()) { if (analyticsOn) renderAnalytics(); toast("Up to date"); } });
   api("/api/me").then(d => { if (d.user) $("who").textContent = d.user.name; }).catch(() => {});
   load();
 </script>

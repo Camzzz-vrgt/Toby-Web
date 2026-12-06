@@ -437,13 +437,25 @@ XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     }
     return originalOpen.call(this, method, url, ...rest);
 };
-let index = document.createElement("script");
-index.src = "index.js";
-document.body.appendChild(index);
-
-let runner = document.createElement("script");
-runner.src = "runner.js";
-document.body.appendChild(runner);
+// Audio-gated intro: the AudioContext clock stays suspended until a user
+// gesture (autoplay policy). Boot on gesture so the intro can't stall.
+let booted = false;
+const boot = () => {
+  if (booted) return;
+  booted = true;
+  let index = document.createElement("script");
+  index.src = "index.js";
+  document.body.appendChild(index);
+  let runner = document.createElement("script");
+  runner.src = "runner.js";
+  document.body.appendChild(runner);
+};
+const spinnerEl = document.getElementById("spinner");
+if (spinnerEl) spinnerEl.style.display = "none";
+const statusEl = document.getElementById("status");
+if (statusEl) statusEl.textContent = "click to start";
+window.addEventListener("pointerdown", boot, { once: true });
+window.addEventListener("keydown", boot, { once: true });
   }).catch(error => {
       console.error("Failed to merge files:", error);
   });

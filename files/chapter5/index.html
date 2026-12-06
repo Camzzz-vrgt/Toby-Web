@@ -1234,11 +1234,23 @@ progress[value]::-webkit-progress-value {
                     return originalOpen.call(this, method, newUrl, ...rest);
                 };
 
-                let runnerScript = document.createElement("script");
-                runnerScript.src = "runner.js";
-                document.body.appendChild(runnerScript);
-
-                console.log("File interception is active. Starting the game...");
+                // Audio-gated intro: the AudioContext clock stays suspended until a user
+                // gesture (autoplay policy). Boot on gesture so the intro can't stall.
+                const spinnerEl = document.getElementById("spinner");
+                if (spinnerEl) spinnerEl.style.display = "none";
+                const loadingLogEl = document.getElementById("loading-log");
+                if (loadingLogEl) loadingLogEl.textContent = "click to start";
+                let booted = false;
+                const boot = () => {
+                    if (booted) return;
+                    booted = true;
+                    let runnerScript = document.createElement("script");
+                    runnerScript.src = "runner.js";
+                    document.body.appendChild(runnerScript);
+                    console.log("File interception is active. Starting the game...");
+                };
+                window.addEventListener("pointerdown", boot, { once: true });
+                window.addEventListener("keydown", boot, { once: true });
             }).catch(error => {
                 console.error("Failed to merge Chapter 5 files:", error);
                 alert("Chapter 5 could not load.\n\n" + error.message);

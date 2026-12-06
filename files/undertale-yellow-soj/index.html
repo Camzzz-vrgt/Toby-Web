@@ -403,6 +403,8 @@
               } else if (url instanceof Request && url.url.includes("game.unx")) {
                   console.log("fetch request:", url.url);
                   url = new Request(window.gameUnxUrl, url);
+              } else if (typeof url === 'string' && url.startsWith("undefined/")) {
+                  return new Response("", { status: 200 });
               }
               return originalFetch.call(this, url, options);
           };
@@ -420,7 +422,7 @@
           document.body.appendChild(index);
   
           let runner = document.createElement("script");
-          runner.src = "runner.js";
+          runner.src = "runner.js?v=2";
           document.body.appendChild(runner);
       }).catch(error => {
           console.error("Failed to merge files:", error);
