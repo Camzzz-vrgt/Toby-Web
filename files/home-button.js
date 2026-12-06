@@ -338,4 +338,27 @@
     }, true);
     render();
   })();
+  // GameMaker runner pages pause on tab/desktop switch and show #pauseMenuContainer,
+  // a sibling of the canvas. When the canvas itself is fullscreen that menu can't be
+  // seen, leaving the game frozen with no Resume button. Leave canvas fullscreen when
+  // the menu opens, and let a click or confirm key resume as a fallback.
+  (() => {
+    const menu = document.getElementById("pauseMenuContainer");
+    if (!menu) return;
+    const isPaused = () => !menu.hidden;
+    const onPause = () => {
+      const fs = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fs && !fs.contains(menu)) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    };
+    new MutationObserver(() => { if (isPaused()) onPause(); }).observe(menu, { attributes: true, attributeFilter: ["hidden"] });
+    const tryResume = event => {
+      if (!isPaused() || document.hidden || menu.contains(event.target) || typeof window.resume !== "function") return;
+      if (event.type === "keydown" && !["Enter", " ", "z", "Z", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      window.resume();
+    };
+    window.addEventListener("pointerdown", tryResume, true);
+    window.addEventListener("keydown", tryResume, true);
+  })();
 })();
