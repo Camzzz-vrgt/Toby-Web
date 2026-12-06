@@ -248,7 +248,7 @@
         "snd_snowgrave.ogg",
         "snd_spell_pacify.ogg",
         "snd_usefountain.ogg",
-        "mus/acid_tunnel.ogg",
+        "mus/vslancerhard.ogg", "mus/thrashmachine_alt.ogg", "mus/susie_theme.ogg", "mus/star.ogg", "mus/ruder_monsters.ogg", "mus/rude_lecture.ogg", "mus/rude_approaching.ogg", "mus/rouxls_truebattle.ogg", "mus/prejoker_cyan.ogg", "mus/neverforget.ogg", "mus/man_alt.ogg", "mus/lullaby.ogg", "mus/legend_undertale_toby.ogg", "mus/legend_undertale_final.ogg", "mus/legend_undertale.ogg", "mus/legend_alter.ogg", "mus/lancerhard.ogg", "mus/lancer_spell.ogg", "mus/lancer_shop.ogg", "mus/lancer_pap.ogg", "mus/lancer_approaching.ogg", "mus/kris_theme.ogg", "mus/kris_phase1_loop.ogg", "mus/kris_phase1.ogg", "mus/kingboss_alt.ogg", "mus/its_me.ogg", "mus/inappropriate_dancing.ogg", "mus/human_buster.ogg", "mus/home_old2.ogg", "mus/hip_shop_3.ogg", "mus/golden_forest.ogg", "mus/field_of_hopes_loop.ogg", "mus/field_of_hopes_intro.ogg", "mus/fault.ogg", "mus/fanfare_new.ogg", "mus/enemy_approaching_homestuck.ogg", "mus/checkers_muffled.ogg", "mus/checkerboard.ogg", "mus/checker_recycling.ogg", "mus/castletown_notempty.ogg", "mus/castletown_happy.ogg", "mus/card_castle_pre.ogg", "mus/AUDIO_DEFEAT_OLD.ogg", "mus/AUDIO_DEFEAT_DETERMINATION.ogg", "mus/acid_tunnel.ogg",
         "mus/afterrain_inside.ogg",
         "mus/alarm_titlescreen.ogg",
         "mus/alley_ambience.ogg",

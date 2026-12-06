@@ -1104,7 +1104,27 @@ progress[value]::-webkit-progress-value {
         </script>
         
         <script type="text/javascript">
-            function mergeFiles(fileParts) {
+            function fetchWithRetry(url, attempts) {
+    attempts = attempts || 4;
+    return new Promise(function (resolve, reject) {
+        function again(err, left, delay) {
+            if (left <= 1) { reject(err); return; }
+            setTimeout(function () { tryOnce(left - 1, Math.min(delay * 2, 8000)); }, delay);
+        }
+        function tryOnce(left, delay) {
+            fetch(url).then(function (resp) {
+                if (!resp.ok) { resolve(resp); return; }
+                // read the body inside the retry loop: multi-MB part downloads
+                // usually fail mid-stream, not at fetch() initiation
+                resp.arrayBuffer().then(function (buf) {
+                    resolve(new Response(buf, { status: resp.status, statusText: resp.statusText, headers: resp.headers }));
+                }).catch(function (err) { again(err, left, delay); });
+            }).catch(function (err) { again(err, left, delay); });
+        }
+        tryOnce(attempts, 400);
+    });
+}
+function mergeFiles(fileParts) {
                 return new Promise((resolve, reject) => {
                     const buffers = [];
                     function fetchPart(index) {
@@ -1112,7 +1132,7 @@ progress[value]::-webkit-progress-value {
                             resolve(URL.createObjectURL(new Blob(buffers)));
                             return;
                         }
-                        fetch(fileParts[index])
+                        fetchWithRetry(fileParts[index])
                             .then(response => {
                                 if (!response.ok) throw new Error("Could not load " + fileParts[index]);
                                 return response.arrayBuffer();
@@ -1133,7 +1153,7 @@ progress[value]::-webkit-progress-value {
                 return parts;
             }
 
-            mergeFiles(getParts("game.unx", 1, 10)).then(gameUnxUrl => {
+            mergeFiles(getParts("game.unx", 1, 13)).then(gameUnxUrl => {
                 const runnerDataUrl = "runner.data";
                 const manifestLookup = (() => {
                     const byPath = new Map();
