@@ -99,7 +99,8 @@ export class PresenceRoom {
           version: hello.version,
           clientId: hello.clientId,
           themeId: typeof hello.themeId === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(hello.themeId) ? hello.themeId : null,
-          lastSeen: Date.now()
+          lastSeen: Date.now(),
+          ip: attachment.ip || "unknown"
         };
       } catch {
         socket.close(1008, "Please refresh Toby Web");
