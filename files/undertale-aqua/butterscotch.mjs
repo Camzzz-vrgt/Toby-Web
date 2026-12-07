@@ -4686,6 +4686,26 @@ cwd:() => UTF8ToString(__wasmfs_get_cwd()),
 
 if (Module['print']) out = Module['print'];
 if (Module['printErr']) err = Module['printErr'];
+// [toby] GameMaker shaders are first compiled as ESSL 1.00; when that fails the runtime
+// retries them as ESSL 3.00, which succeeds. Hold the first failure back and only report
+// it if no successful retry follows, so working games do not log shader errors.
+{
+  const realErr = err, realOut = out;
+  let held = [];
+  const flush = () => { const h = held; held = []; h.forEach((a) => realErr(...a)); };
+  const isRetry = (t) => /GL: Retrying .* as ESSL 300/.test(t);
+  err = (...a) => {
+    const t = String(a[0]);
+    if (/GL: Shader compilation failed/.test(t) || (held.length && /^(ERROR: \d+:\d+:|\s*$)/.test(t))) { held.push(a); return; }
+    if (isRetry(t)) held = []; else flush();
+    realErr(...a);
+  };
+  out = (...a) => {
+    const t = String(a[0]);
+    if (isRetry(t)) held = []; else if (held.length && !/^\s*$/.test(t)) flush();
+    realOut(...a);
+  };
+}
   // End ATMODULES hooks
 
   checkIncomingModuleAPI();
