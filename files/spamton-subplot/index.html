@@ -351,11 +351,11 @@
     <script>
       function loadGame() {
     let index = document.createElement('script')
-    index.src = 'index.js?v=20261206e'
+    index.src = 'index.js?v=20261206e'; index.async = false
     document.body.appendChild(index)
 
     let runner = document.createElement('script')
-    runner.src = 'runner.js'
+    runner.src = 'runner.js'; runner.async = false
     document.body.appendChild(runner)
 }
 loadGame()

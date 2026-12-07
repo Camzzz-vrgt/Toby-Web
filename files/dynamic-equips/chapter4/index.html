@@ -466,9 +466,11 @@ const boot = () => {
   document.querySelectorAll("#loading-log, #status").forEach(el => { if (el.textContent.trim() === "click to start") el.textContent = ""; });
   let index = document.createElement("script");
   index.src = "index.js?v=20261206e";
+  index.async = false; // run before runner.js (inserted scripts are unordered by default)
   document.body.appendChild(index);
   let runner = document.createElement("script");
   runner.src = "runner.js";
+  runner.async = false;
   document.body.appendChild(runner);
 };
 const spinnerEl = document.getElementById("spinner");

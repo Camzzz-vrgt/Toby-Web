@@ -483,10 +483,12 @@ function mergeFiles(fileParts) {
       };
       let index = document.createElement("script");
       index.src = "index.js?v=20261206e";
+      index.async = false; // run before runner.js (inserted scripts are unordered by default)
       document.body.appendChild(index);
 
       let runner = document.createElement("script");
       runner.src = "runner.js";
+      runner.async = false;
       document.body.appendChild(runner);
   }).catch(error => {
       console.error("Failed to merge files:", error);
