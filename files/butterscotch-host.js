@@ -121,7 +121,19 @@ function installMouse(worker, canvas) {
 }
 
 export async function startButterscotch({ canvas, gamePath, savePath, releaseDelay = 0, workerUrl }) {
-  const worker = new Worker(workerUrl ?? new URL("./butterscotch-runner-worker.js", import.meta.url), { type: "module" });
+  const workerScript = new URL(workerUrl ?? new URL("./butterscotch-runner-worker.js", import.meta.url), document.baseURI);
+  let worker;
+  try {
+    worker = new Worker(workerScript, { type: "module" });
+  } catch (error) {
+    // Cross-origin page (the downloaded single-file launcher loads games from a CDN):
+    // browsers refuse cross-origin worker scripts, so run it from a same-origin blob with
+    // its relative imports and import.meta.url pointed back at the real location.
+    const source = (await (await fetch(workerScript)).text())
+      .replace(/(from\s*|import\s*\(\s*)(["'])(\.{1,2}\/[^"']+)\2/g, (m, pre, q, spec) => pre + q + new URL(spec, workerScript).href + q)
+      .replace(/import\.meta\.url/g, JSON.stringify(workerScript.href));
+    worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })), { type: "module" });
+  }
   const opts = arguments[0] || {};
   const workerBaseHref = workerUrl ? workerUrl.href || String(workerUrl) : new URL("./butterscotch-runner-worker.js", import.meta.url).href;
   // Save persistence: namespace per game folder, restore into MEMFS at boot.
