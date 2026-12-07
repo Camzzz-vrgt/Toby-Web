@@ -1,3 +1,21 @@
+// [toby] Retry transient download failures. The single-file launcher loads games through a
+// CDN that answers 403 for a file it has not cached yet; the next request succeeds.
+{
+  const nativeFetch = self.fetch.bind(self);
+  self.fetch = async (input, init) => {
+    let response;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        response = await nativeFetch(input, init);
+        if (response.ok || (response.status !== 403 && response.status !== 429 && response.status < 500)) return response;
+      } catch (error) {
+        if (attempt === 3) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 900 * (attempt + 1)));
+    }
+    return response;
+  };
+}
 // Butterscotch single-threaded worker: no OPFS, no shared memory, no pthreads.
 // Assets are fetched in-worker into MEMFS; input arrives by postMessage.
 var Module = null, keyDownPtr = 0, keyUpPtr = 0, keyCount = 0;
