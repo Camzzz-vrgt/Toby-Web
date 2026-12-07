@@ -6,14 +6,14 @@
   <script>
     // Deployed layout:  <cyf-root>/smurfcat/  ->  ../?mod=SmurfCat
     // web-ports layout: /web-ports/<slug>/ -> ../create-your-frisk/?mod=SmurfCat
-    var target = new RegExp("/smurfcat/?$", "i").test(location.pathname)
-      ? "../?mod=SmurfCat"
+    var target = new RegExp("/smurfcat/(index\\.html)?$", "i").test(location.pathname)
+      ? "../index.html?mod=SmurfCat"
       : "../create-your-frisk/?mod=SmurfCat";
     location.replace(target);
   </script>
 </head>
 <body style="background:#000">
-  <p style="color:#ccc;font-family:sans-serif">Loading <a style="color:#fff" href="../?mod=SmurfCat">Smurf Cat Fight</a>...</p>
+  <p style="color:#ccc;font-family:sans-serif">Loading <a style="color:#fff" href="../index.html?mod=SmurfCat">Smurf Cat Fight</a>...</p>
 <script src="../../home-button.js?v=20261206c"></script>
 </body>
 </html>

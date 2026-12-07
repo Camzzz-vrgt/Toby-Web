@@ -35,7 +35,7 @@
           if (reg.installing || reg.waiting) {
             navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload());
           }
-        });
+        }).catch(() => { /* browsers reject blob: service workers; the runner does not need COOP/COEP */ });
       }
 
       // ── BASE URL ──────────────────────────────────────────────────────────

@@ -61,10 +61,13 @@
 				const url = typeof input === "string" ? input : input.url;
 				const count = partCountFor(url);
 				if (!count) return originalFetch(input, init);
-				const blob = await fetchParts(new URL(url, document.baseURI).href, count);
+				const href = new URL(url, document.baseURI).href;
+				const blob = await fetchParts(href, count);
+				// WebAssembly.compileStreaming requires application/wasm
+				const type = new URL(href).pathname.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
 				return new Response(blob, {
 					status: 200,
-					headers: { "Content-Length": String(blob.size), "Content-Type": "application/octet-stream" },
+					headers: { "Content-Length": String(blob.size), "Content-Type": type },
 				});
 			};
 			const origOpen = XMLHttpRequest.prototype.open;

@@ -6,14 +6,14 @@
   <script>
     // Deployed layout:  <cyf-root>/nightmaresans/  ->  ../?mod=NightmareSans
     // web-ports layout: /web-ports/<slug>/ -> ../create-your-frisk/?mod=NightmareSans
-    var target = new RegExp("/nightmaresans/?$", "i").test(location.pathname)
-      ? "../?mod=NightmareSans"
+    var target = new RegExp("/nightmaresans/(index\\.html)?$", "i").test(location.pathname)
+      ? "../index.html?mod=NightmareSans"
       : "../create-your-frisk/?mod=NightmareSans";
     location.replace(target);
   </script>
 </head>
 <body style="background:#000">
-  <p style="color:#ccc;font-family:sans-serif">Loading <a style="color:#fff" href="../?mod=NightmareSans">Nightmare Mode Sans</a>...</p>
+  <p style="color:#ccc;font-family:sans-serif">Loading <a style="color:#fff" href="../index.html?mod=NightmareSans">Nightmare Mode Sans</a>...</p>
 <script src="../../home-button.js?v=20261206c"></script>
 </body>
 </html>

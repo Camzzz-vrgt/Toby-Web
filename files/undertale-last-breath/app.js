@@ -85,7 +85,13 @@
       } else if (message.type === "saveDelete") {
         if (window.TobyButterscotchSaves) window.TobyButterscotchSaves.remove(GAME_ID, message.path);
       } else if (message.type === "bootError" || message.type === "runnerError") {
-        showError(new Error(message.error || "The runner failed."));
+        // worker.js stringifies non-Error throws (emscripten ExitStatus) to "[object Object]".
+        let detail = message.error || "The runner failed.";
+        if (detail === "[object Object]") {
+          detail = "The runner exited during " + (message.type === "bootError" ? "boot" : "startup") +
+            " (" + message.type + "). This build of the game is natively compiled (YYC) and cannot run in the browser runner.";
+        }
+        showError(new Error(detail));
       }
     });
     worker.addEventListener("error", (event) => {
