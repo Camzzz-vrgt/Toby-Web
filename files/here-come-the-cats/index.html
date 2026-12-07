@@ -118,8 +118,23 @@ body {
 		<script>
 const GODOT_CONFIG = TOBY_GODOT_THREADED
 	? {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"threaded/index","mainPack":"index.pck","experimentalVK":false,"fileSizes":{"index.pck":29431620,"threaded/index.wasm":38820072},"focusCanvas":true,"gdextensionLibs":[]}
-	: {"args":["--max-fps","60","--audio-output-latency","80"],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29431620,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[]};
+	: {"args":["--max-fps","0","--audio-output-latency","80"],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29431620,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = TOBY_GODOT_THREADED;
+// Single-threaded build: the engine enforces its 30fps cap by busy-waiting on the main
+// thread, which starves the audio worklet messages (choppy sound). The cap is disabled
+// (--max-fps 0) and frames are paced here instead, leaving the thread idle between frames.
+if (!TOBY_GODOT_THREADED) (function () {
+	const raf = window.requestAnimationFrame.bind(window), INTERVAL = 1000 / 30;
+	let last = -1e9;
+	window.requestAnimationFrame = function (cb) {
+		return raf(function tick(t) {
+			const d = t - last;
+			if (d < INTERVAL - 1.5) { raf(tick); return; }
+			last = d > 2 * INTERVAL ? t : last + INTERVAL;
+			cb(t);
+		});
+	};
+})();
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
