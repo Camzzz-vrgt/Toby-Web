@@ -118,7 +118,7 @@ body {
 		<script>
 const GODOT_CONFIG = TOBY_GODOT_THREADED
 	? {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"threaded/index","mainPack":"index.pck","experimentalVK":false,"fileSizes":{"index.pck":29431620,"threaded/index.wasm":38820072},"focusCanvas":true,"gdextensionLibs":[]}
-	: {"args":["--audio-output-latency","40"],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29431620,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[]};
+	: {"args":["--max-fps","60","--audio-output-latency","80"],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29431620,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = TOBY_GODOT_THREADED;
 const engine = new Engine(GODOT_CONFIG);
 
