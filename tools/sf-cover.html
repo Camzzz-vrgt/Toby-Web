@@ -99,48 +99,131 @@
   // Runtime text obfuscator for JS-rendered game names (the offline list builds
   // rows from manifest data after load). Runs in every copy of this document,
   // including the ones written into about:blank / blob: pages.
-  var HAS_INVIS = /[\u200B-\u200D\u2060-\u2064\u{E0000}-\u{E01EF}]/u;
+  var HAS_INVIS = /[\u200B-\u200D\u2060-\u2064\uFEFF\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
+  var HAS_PUA = /[\uE000-\uF8FF]/;
   var STRIP_INVIS = new RegExp(HAS_INVIS.source, "gu");
-  var POOL_A = [], POOL_B = [], zi = 0, t;
-  for (t = 0xE0100; t <= 0xE01EF; t++) POOL_A.push(String.fromCodePoint(t));
-  POOL_A.push("\u2061", "\u2062", "\u2063", "\u2064");
-  POOL_B.push("\u200B", "\u200C", "\u200D", "\u2060");
-  function sfObfStr(s) {
+  var STRIP_PUA = new RegExp(HAS_PUA.source, "g");
+  var PUA_BASE = 0xE000, ALIASES = 3;
+  var SEED = (function () { try { var b = new Uint32Array(1); crypto.getRandomValues(b); return b[0]; } catch (e) { return (Date.now() ^ 0x9e3779b1) >>> 0; } })();
+  function sfUnmaskChar(m) {
+    var i = (m.codePointAt(0) - PUA_BASE) / ALIASES | 0;
+    return i >= 0 && i <= 95 ? String.fromCodePoint(0x20 + i) : m;
+  }
+  function sfMaskChar(c) {
+    var code = c.codePointAt(0);
+    var pick = (Math.imul(code, 2654435761) + SEED + code * code) % ALIASES;
+    if (pick < 0) pick += ALIASES;
+    return String.fromCodePoint(PUA_BASE + (code - 0x20) * ALIASES + pick);
+  }
+  // mask: ASCII letters/digits -> PUA codepoints rendered by the mask fonts
+  function sfMaskStr(s) {
+    var c = s.replace(STRIP_INVIS, "").replace(STRIP_PUA, sfUnmaskChar), o = "";
+    for (var i = 0; i < c.length; i++) {
+      var code = c.charCodeAt(i);
+      o += (code >= 0x20 && code <= 0x7E && /[A-Za-z0-9]/.test(c[i])) ? sfMaskChar(c[i]) : c[i];
+    }
+    return o;
+  }
+  // veil: invisible markers for attributes (tooltips aren't font-rendered)
+  function sfVeilStr(s) {
     var c = s.replace(STRIP_INVIS, ""), o = "";
     for (var i = 0; i < c.length; i++) {
       o += c[i];
       if (i + 1 < c.length && /[A-Za-z0-9]/.test(c[i]) && /[A-Za-z0-9]/.test(c[i + 1])) {
-        o += POOL_A[zi % POOL_A.length] + POOL_B[zi % POOL_B.length];
-        zi++;
+        o += String.fromCodePoint(0xE0100 + ((c.charCodeAt(i) * 31 + i * 7) % 0xF0)) + "\u2060";
       }
     }
     return o;
   }
+  // unmask: PUA + markers -> ASCII for internal consumers (catalog search/sort)
+  // deterministic id/class masking: same map as the build transform (slot 0),
+  // so dynamically built lookups ("mods"+"-page") resolve to masked ids.
+  var SFIDMAP = window.SFIDMAP || {};
+  window.sfMaskId = function (s) {
+    s = String(s);
+    return SFIDMAP[s] || s; // only tokens renamed at build time; already-masked passes through
+  };
+  (function patchLookups() {
+    var rawGei = document.getElementById.bind(document);
+    document.getElementById = function (n) { return rawGei(window.sfMaskId(String(n))); };
+    var rawGebc = document.getElementsByClassName.bind(document);
+    document.getElementsByClassName = function (n) {
+      return rawGebc(String(n).split(/\s+/).map(function (t) { return window.sfMaskId(t); }).join(" "));
+    };
+    var maskSel = function (sel) {
+      return String(sel).replace(/([#.])([A-Za-z_][\w-]*)/g, function (m, p, nm) { return p + window.sfMaskId(nm); });
+    };
+    ["querySelector", "querySelectorAll"].forEach(function (fn) {
+      [document, Document.prototype, Element.prototype].forEach(function (host) {
+        if (!host || !host[fn]) return;
+        var raw = host[fn];
+        try {
+          Object.defineProperty(host, fn, { configurable: true, writable: true, value: function (sel) {
+            return raw.call(this === window ? document : this, maskSel(sel));
+          } });
+        } catch (e) {}
+      });
+    });
+    var rawMatches = Element.prototype.matches;
+    if (rawMatches) Element.prototype.matches = function (sel) { return rawMatches.call(this, maskSel(sel)); };
+    if (window.DOMTokenList) {
+      ["add", "remove", "toggle", "contains"].forEach(function (fn) {
+        var raw = DOMTokenList.prototype[fn];
+        if (!raw) return;
+        DOMTokenList.prototype[fn] = function () {
+          var args = Array.prototype.map.call(arguments, function (a, i) {
+            if (typeof a !== "string") return a;
+            if (fn === "toggle" && i > 0) return a; // toggle(cls, force)
+            return window.sfMaskId(a);
+          });
+          return raw.apply(this, args);
+        };
+      });
+    }
+  })();
+
+  window.sfUnmask = function (s) {
+    return String(s).replace(STRIP_PUA, sfUnmaskChar).replace(STRIP_INVIS, "");
+  };
   function skipEl(el) {
     // aria-live / countdown text (e.g. "Close in 5s") is harmless and some
-    // pixel fonts draw invisible chars as boxes - leave it alone.
+    // pixel fonts draw mask chars as boxes - leave it alone.
     return el && (el.closest("#sf-cover") || el.closest("script,style,textarea,title,.notice-wait,[aria-live]"));
   }
   function sfObfTextNode(n) {
     var v = n.nodeValue;
-    if (/[A-Za-z0-9]/.test(v) && !HAS_INVIS.test(v) && !skipEl(n.parentElement)) {
-      var nv = sfObfStr(v);
-      if (nv !== v) n.nodeValue = nv; // unchanged (e.g. spaced letters) would re-trigger the observer forever
+    if (/[A-Za-z0-9]/.test(v) && !HAS_PUA.test(v) && !skipEl(n.parentElement)) {
+      var nv = sfMaskStr(v);
+      if (nv !== v) n.nodeValue = nv;
     }
   }
   function sfObfAttr(el, name) {
     var v = el.getAttribute(name);
     if (v && /[A-Za-z0-9]/.test(v) && !HAS_INVIS.test(v)) {
-      var nv = sfObfStr(v);
+      var nv = sfVeilStr(v);
       if (nv !== v) el.setAttribute(name, nv);
     }
   }
   var OBF_ATTRS = ["title", "alt", "aria-label", "placeholder"];
+  function sfMaskIdent(el) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.id && SFIDMAP[el.id]) el.id = SFIDMAP[el.id];
+    if (el.classList && el.classList.length) {
+      for (var ci = el.classList.length - 1; ci >= 0; ci--) {
+        var tok = el.classList[ci];
+        if (SFIDMAP[tok]) {
+          el.classList.remove(tok);
+          el.classList.add(SFIDMAP[tok]);
+        }
+      }
+    }
+  }
   function sfObfDom(root) {
     if (!root) return;
     if (root.nodeType === 3) { sfObfTextNode(root); return; }
     if (root.nodeType !== 1) return;
     if (skipEl(root)) return;
+    sfMaskIdent(root);
     for (var a = 0; a < OBF_ATTRS.length; a++) if (root.hasAttribute(OBF_ATTRS[a])) sfObfAttr(root, OBF_ATTRS[a]);
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
       acceptNode: function (n) {
@@ -153,12 +236,15 @@
     for (var i = 0; i < nodes.length; i++) {
       var x = nodes[i];
       if (x.nodeType === 3) sfObfTextNode(x);
-      else for (var b = 0; b < OBF_ATTRS.length; b++) if (x.hasAttribute(OBF_ATTRS[b])) sfObfAttr(x, OBF_ATTRS[b]);
+      else {
+        sfMaskIdent(x);
+        for (var b = 0; b < OBF_ATTRS.length; b++) if (x.hasAttribute(OBF_ATTRS[b])) sfObfAttr(x, OBF_ATTRS[b]);
+      }
     }
   }
   // Watch the whole document: any text or tooltip the launcher renders later
-  // (cards, notices, countdowns) gets obfuscated the moment it appears. The
-  // !HAS_INVIS checks keep our own mutations from re-triggering the observer.
+  // (cards, notices) gets masked the moment it appears. The !HAS_PUA/!HAS_INVIS
+  // guards keep our own mutations from re-triggering the observer.
   function sfStartWatch() {
     new MutationObserver(function (muts) {
       for (var i = 0; i < muts.length; i++) {
@@ -171,7 +257,7 @@
     sfObfDom(document.body);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sfStartWatch);
-  else sfStartWatch()
+  else sfStartWatch();
 
   var cover = document.getElementById("sf-cover");
   if (!cover) return; // written into about:blank / blob: - boot straight into the launcher

@@ -199,6 +199,65 @@ html = html.replace(
   html = html.split(oldStrip).join(newStrip);
 }
 
+// 6b2. Mask fonts: @font-face entries that re-register the launcher's own
+//      family names for the Private Use Area range only. Masked text is PUA
+//      codepoints in the DOM; these faces draw the real letter glyphs.
+{
+  const fonts = JSON.parse(fs.readFileSync(path.join(__dirname, "glyph-fonts.json"), "utf8"));
+  const css = Object.entries(fonts.faces).map(([fam, b64]) =>
+    `@font-face{font-family:"${fam}";src:url(data:font/woff2;base64,${b64}) format("woff2");font-display:block;unicode-range:U+E000-F8FF}`
+  ).join("\n");
+  html = html.replace(/<head>/i, `<head>\n<style id="sf-mask-fonts">${css}</style>`);
+  if (!html.includes("sf-mask-fonts")) throw new Error("mask font injection failed");
+}
+
+// 6b3. normalizeCatalogText must unmask PUA glyphs before matching.
+{
+  const needle = "function normalizeCatalogText(raw) {";
+  if (!html.includes(needle)) throw new Error("normalizeCatalogText not found");
+  html = html.replace(needle, needle + "\n      raw = window.sfUnmask ? window.sfUnmask(raw) : raw;");
+}
+
+// 6b4. Identifier masking: rewrite keyword-bearing id/class tokens to PUA
+//      codepoints everywhere they appear (markup, CSS, JS strings). Runtime
+//      lookup shims in the cover script keep dynamically built references
+//      working. Occurrences adjacent to "/" (file paths) stay readable.
+{
+  const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const maskTok = (t) => [...t].map((ch) => {
+    const cd = ch.codePointAt(0);
+    return cd >= 0x20 && cd <= 0x7E && /[A-Za-z0-9]/.test(ch) ? String.fromCodePoint(0xE000 + (cd - 0x20) * 3) : ch;
+  }).join("");
+  const KW = ["kaizo","knight","spamton","dojo","gerson","cyan","aqua","nxrune","cyf","acolyte","romance","chaos","randomizer","lavender","verity","evil","determination","flowery","thorn","rush","rune","delta","under","tale","sans","papyrus","jevil","ralsei","noelle","berdly","lancer","queen","tenna","rouxls","gaster","frisk","chara","asriel","asgore","toriel","undyne","alphys","mettaton","flowey","toby","katana","cloak","titan","roaring","shadow","crystal","snowgrave","weird","mods"];
+  const tokens = new Set();
+  html.replace(/\bid="([^"]+)"/g, (m, v) => {
+    if (!/^(sf-|cov-)/.test(v) && KW.some((k) => v.toLowerCase().includes(k))) tokens.add(v);
+    return m;
+  });
+  html.replace(/\bclass="([^"]+)"/g, (m, v) => {
+    v.split(/\s+/).forEach((tk) => {
+      if (tk && !/^(sf-|cov-)/.test(tk) && KW.some((k) => tk.toLowerCase().includes(k))) tokens.add(tk);
+    });
+    return m;
+  });
+  let renamed = 0;
+  for (const t of [...tokens].sort((a, b) => b.length - a.length)) {
+    const re = new RegExp("(?<![\\w-])" + escapeRe(t) + "(?![\\w-])", "g");
+    const masked = maskTok(t);
+    html = html.replace(re, (m, off) => {
+      const prev = html[off - 1], next = html[off + m.length];
+      if (prev === "/" || next === "/") return m; // file path - must stay fetchable
+      renamed++;
+      return masked;
+    });
+  }
+  console.log("identifier tokens masked:", tokens.size, "occurrences:", renamed);
+  // make the exact token map available to the runtime lookup shims
+  const mapObj = {};
+  for (const t of tokens) mapObj[t] = maskTok(t);
+  html = html.replace(/<head>/i, "<head>\n<script>window.SFIDMAP=" + JSON.stringify(mapObj) + ";</script>");
+}
+
 // 6c. Educational cover page + timer + about:blank / blob / stay chooser.
 //     Injected right after <body> so it paints before the launcher can.
 //     Plus a head-early storage shim: blob:null pages deny Web Storage, which
