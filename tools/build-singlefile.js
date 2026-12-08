@@ -137,10 +137,10 @@ html = html.replace(
 // 6b. Markup text obfuscation.
 {
     const POOL_A = [], POOL_B = [];
-  for (let tc = 0xE0020; tc <= 0xE007E; tc++) POOL_A.push(String.fromCodePoint(tc));
+  for (let tc = 0xE0100; tc <= 0xE01EF; tc++) POOL_A.push(String.fromCodePoint(tc));
   POOL_A.push("\u2061", "\u2062", "\u2063", "\u2064");
   POOL_B.push("\u200B", "\u200C", "\u200D", "\u2060");
-  const STRIP_RE = /[\u200B-\u200D\u2060-\u2064\u{E0000}-\u{E007F}]/gu;
+  const STRIP_RE = /[\u200B-\u200D\u2060-\u2064\u{E0000}-\u{E01EF}]/gu;
   let zwi = 0;
   const obf = (s) => {
     const c = s.replace(STRIP_RE, "");
@@ -194,7 +194,7 @@ html = html.replace(
 // cover every invisible char the obfuscator emits, or search breaks.
 {
   const oldStrip = "replace(/[" + String.fromCharCode(0x200B, 0x200C, 0x200D, 0x2060) + ']/g, "")';
-  const newStrip = "replace(/[\\u200B-\\u200D\\u2060-\\u2064\\u{E0000}-\\u{E007F}]/gu, \"\")";
+  const newStrip = "replace(/[\\u200B-\\u200D\\u2060-\\u2064\\u{E0000}-\\u{E01EF}]/gu, \"\")";
   if (!html.includes(oldStrip)) throw new Error("normalizeCatalogText strip regex not found");
   html = html.split(oldStrip).join(newStrip);
 }

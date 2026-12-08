@@ -99,10 +99,10 @@
   // Runtime text obfuscator for JS-rendered game names (the offline list builds
   // rows from manifest data after load). Runs in every copy of this document,
   // including the ones written into about:blank / blob: pages.
-  var HAS_INVIS = /[\u200B-\u200D\u2060-\u2064\u{E0000}-\u{E007F}]/u;
+  var HAS_INVIS = /[\u200B-\u200D\u2060-\u2064\u{E0000}-\u{E01EF}]/u;
   var STRIP_INVIS = new RegExp(HAS_INVIS.source, "gu");
   var POOL_A = [], POOL_B = [], zi = 0, t;
-  for (t = 0xE0020; t <= 0xE007E; t++) POOL_A.push(String.fromCodePoint(t));
+  for (t = 0xE0100; t <= 0xE01EF; t++) POOL_A.push(String.fromCodePoint(t));
   POOL_A.push("\u2061", "\u2062", "\u2063", "\u2064");
   POOL_B.push("\u200B", "\u200C", "\u200D", "\u2060");
   function sfObfStr(s) {
@@ -117,7 +117,9 @@
     return o;
   }
   function skipEl(el) {
-    return el && (el.closest("#sf-cover") || el.closest("script,style,textarea,title"));
+    // aria-live / countdown text (e.g. "Close in 5s") is harmless and some
+    // pixel fonts draw invisible chars as boxes - leave it alone.
+    return el && (el.closest("#sf-cover") || el.closest("script,style,textarea,title,.notice-wait,[aria-live]"));
   }
   function sfObfTextNode(n) {
     var v = n.nodeValue;
