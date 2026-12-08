@@ -65,3 +65,7 @@ Toby Web is a static, browser-based launcher for web ports of DELTARUNE, UNDERTA
 - Whole-site boot sweep: `.tmp/pw/sweep404.js <pages.txt> <out.json>` (6 parallel, collects 404 audio + page errors). Probe tool: `.tmp/pw/mprobe.js <url> <prefix> <waitms> <actions-json|@file> [m|d]`.
 - Single-file: regenerate with `node tools/build-singlefile.js` after launcher changes (never hand-edit `tobywebsinglefile.html`); it rebuilds the >20 MB OVERSIZE list (githack fallback). The single-file serves games from GitHub `@main` via jsDelivr, so fixes only reach it after a push; then purge changed html/js/json at `https://purge.jsdelivr.net/gh/Camzzz-vrgt/Toby-Web@main/<path>`. Test harness: `.tmp/pw/sftest4.js <fns.txt> <out.json> [m|d]` (set NOROUTE=1 for the real CDN; without it CDN requests are served from the local repo). jsDelivr returns intermittent 403s while files are uncached — retest serially before treating them as bugs.
 - The purge token in `~/.cf-toby-purge.env` only covers booksforschool.online; purges of site.tobyweb.online do nothing (edge max-age 24h).
+
+## User preferences
+
+- When reporting a deploy of `tobywebsinglefile.html` (or anything the user can test), always include BOTH the live URL and the local copy location (`D:\Documents\GitHub\Toby-Web\tobywebsinglefile.html`).

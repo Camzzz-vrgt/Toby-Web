@@ -4467,6 +4467,8 @@
     });
     var rawMatches = Element.prototype.matches;
     if (rawMatches) Element.prototype.matches = function (sel) { return rawMatches.call(this, maskSel(sel)); };
+    var rawClosest = Element.prototype.closest;
+    if (rawClosest) Element.prototype.closest = function (sel) { return rawClosest.call(this, maskSel(sel)); };
     if (window.DOMTokenList) {
       ["add", "remove", "toggle", "contains"].forEach(function (fn) {
         var raw = DOMTokenList.prototype[fn];
@@ -4489,11 +4491,11 @@
   function skipEl(el) {
     // aria-live / countdown text (e.g. "Close in 5s") is harmless and some
     // pixel fonts draw mask chars as boxes - leave it alone.
-    return el && (el.closest("#sf-cover") || el.closest("script,style,textarea,title,.notice-wait,[aria-live]"));
+    return el && (el.closest("#sf-cover") || el.closest("script,style,textarea,title,.notice-wait,#music-notice,[aria-live]"));
   }
   function sfObfTextNode(n) {
     var v = n.nodeValue;
-    if (/[A-Za-z0-9]/.test(v) && !HAS_PUA.test(v) && !skipEl(n.parentElement)) {
+    if (/[A-Za-z]/.test(v) && !HAS_PUA.test(v) && !skipEl(n.parentElement)) {
       var nv = sfMaskStr(v);
       if (nv !== v) n.nodeValue = nv;
     }
@@ -4506,6 +4508,34 @@
     }
   }
   var OBF_ATTRS = ["title", "alt", "aria-label", "placeholder"];
+  // links: hide real URLs from copies/inspectors, decode when actually clicked.
+  // internal pages are routed through loadRemotePage so written/blob docs can navigate.
+  function sfMaskLink(el) {
+    if (!el || el.nodeType !== 1 || !el.getAttribute) return;
+    var href = el.getAttribute("href");
+    if (!href || HAS_PUA.test(href)) return;
+    if (/^(javascript:|#|mailto:|data:)/.test(href)) return;
+    if (/^[a-z0-9]+\.(html?)($|[?#])/i.test(href) || /^https?:\/\//i.test(href)) {
+      el.setAttribute("href", sfMaskStr(href));
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target, a = t && t.closest ? t.closest("a[href]") : null;
+    if (!a) return;
+    var href = a.getAttribute("href") || "";
+    if (!HAS_PUA.test(href)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var real = window.sfUnmask(href);
+    if (/^[a-z0-9]+\.(html?)($|[?#])/i.test(real)) {
+      if (typeof window.loadRemotePage === "function") { window.loadRemotePage(real); return; }
+      // written docs lack the rewrite machinery: the launcher is always the
+      // previous history entry in single-file flows, so back-links reload it
+      if (/^(dltrn|index)\.html/i.test(real) && history.length > 1) { history.back(); return; }
+    }
+    if (a.target === "_blank") window.open(real, "_blank");
+    else location.href = real;
+  }, true);
   function sfMaskIdent(el) {
     if (!el || el.nodeType !== 1) return;
     if (el.id && SFIDMAP[el.id]) el.id = SFIDMAP[el.id];
@@ -4525,6 +4555,7 @@
     if (root.nodeType !== 1) return;
     if (skipEl(root)) return;
     sfMaskIdent(root);
+    sfMaskLink(root);
     for (var a = 0; a < OBF_ATTRS.length; a++) if (root.hasAttribute(OBF_ATTRS[a])) sfObfAttr(root, OBF_ATTRS[a]);
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
       acceptNode: function (n) {
@@ -4539,6 +4570,7 @@
       if (x.nodeType === 3) sfObfTextNode(x);
       else {
         sfMaskIdent(x);
+        sfMaskLink(x);
         for (var b = 0; b < OBF_ATTRS.length; b++) if (x.hasAttribute(OBF_ATTRS[b])) sfObfAttr(x, OBF_ATTRS[b]);
       }
     }
