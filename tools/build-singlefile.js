@@ -228,18 +228,46 @@ html = html.replace(
     const cd = ch.codePointAt(0);
     return cd >= 0x20 && cd <= 0x7E && /[A-Za-z0-9]/.test(ch) ? String.fromCodePoint(0xE000 + (cd - 0x20) * 3) : ch;
   }).join("");
-  const KW = ["kaizo","knight","spamton","dojo","gerson","cyan","aqua","nxrune","cyf","acolyte","romance","chaos","randomizer","lavender","verity","evil","determination","flowery","thorn","rush","rune","delta","under","tale","sans","papyrus","jevil","ralsei","noelle","berdly","lancer","queen","tenna","rouxls","gaster","frisk","chara","asriel","asgore","toriel","undyne","alphys","mettaton","flowey","toby","katana","cloak","titan","roaring","shadow","crystal","snowgrave","weird","mods"];
+  // Rule: PUA chars are not valid in JS identifiers, so a token may only be
+  // PUA-masked if it can never collide with a variable - hyphenated tokens
+  // (never valid identifiers) or single words absent from script code entirely.
+  const scriptText = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+  const idents = new Set(scriptText.match(/[A-Za-z_$][\w$]*/g) || []);
   const tokens = new Set();
-  html.replace(/\bid="([^"]+)"/g, (m, v) => {
-    if (!/^(sf-|cov-)/.test(v) && KW.some((k) => v.toLowerCase().includes(k))) tokens.add(v);
-    return m;
-  });
+  const fnTokens = new Set();
+  const JS_KW = new Set(("var let const function return if else for while do in of new delete typeof instanceof void yield async await static get set extends super this null true false undefined class switch case break continue try catch finally throw default with debugger import export from as").split(" "));
+  const GLOBALS = new Set(("open close name top parent self status location history length origin event frames focus blur confirm alert prompt print scroll find stop hidden title value checked id type href src alt rel target style disabled selected placeholder width height for").split(" "));
+  const danger = (t) => {
+    const e = escapeRe(t);
+    return new RegExp("\\b(?:var|let|const|function|class)\\s+" + e + "\\b").test(scriptText)
+      || new RegExp("\\b" + e + "\\s*:").test(scriptText)          // object key / label
+      || new RegExp("[(,{]\\s*" + e + "\\s*[,)}\\]=]").test(scriptText) // param/destructure
+      || new RegExp("\\b" + e + "\\s*=>").test(scriptText)          // arrow param
+      || new RegExp("\\b" + e + "\\s*\\(").test(scriptText);      // call or method shorthand
+  };
+  // hyphenated tokens can never collide with JS identifiers -> always safe.
+  // single words only matter when they carry a game keyword (generic UI words
+  // like "ok"/"row" are not leaks), and must additionally survive the
+  // danger-scan (they could still be object keys, params, DOM properties).
+  const LEAKY = /kaizo|knight|spamton|dojo|gerson|cyan|aqua|nxrune|cyf|acolyte|romance|chaos|rando|lavender|verity|evil|determin|flowery|thorn|rush|rune|delta|under|tale|sans|papyr|jevil|ralsei|noelle|berdly|lancer|queen|tenna|rouxls|gaster|frisk|chara|asriel|asgore|toriel|undyne|alphys|metta|flowey|katana|cloak|titan|roar|snowgrave|weird|kpink|ktrio|violet|skirt|flirt|supercharged|z\d+x|kpink/i;
+  const safeTok = (t) => {
+    if (!t || /^(sf-|cov-)/.test(t) || !/[A-Za-z]/.test(t)) return false;
+    if (JS_KW.has(t) || GLOBALS.has(t)) return false;
+    if (t.includes("-")) return true; // can't be a JS identifier
+    if (!LEAKY.test(t)) return false; // generic single word - not a leak, skip
+    return !danger(t);
+  };
+  html.replace(/\bid="([^"]+)"/g, (m, v) => { if (safeTok(v)) tokens.add(v); return m; });
   html.replace(/\bclass="([^"]+)"/g, (m, v) => {
-    v.split(/\s+/).forEach((tk) => {
-      if (tk && !/^(sf-|cov-)/.test(tk) && KW.some((k) => tk.toLowerCase().includes(k))) tokens.add(tk);
-    });
+    v.split(/\s+/).forEach((tk) => { if (safeTok(tk)) tokens.add(tk); });
     return m;
   });
+  // keyword-bearing function names get ASCII-neutral renames instead
+  // (identifiers can't hold PUA chars, but they can hold boring ones)
+  const FN_KW = /kaizo|knight|spamton|dojo|gerson|cyan|aqua|nxrune|cyf|acolyte|romance|chaos|rando|lavender|verity|evil|determin|flowery|thorn|rush|rune|delta|under|tale|sans|papyr|jevil|ralsei|noelle|berdly|lancer|queen|tenna|rouxls|gaster|frisk|chara|asriel|asgore|toriel|undyne|alphys|metta|flowey|katana|cloak|titan|roar|snowgrave|weird/i;
+  for (const m of html.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (FN_KW.test(m[1])) fnTokens.add(m[1]);
+  }
   let renamed = 0;
   for (const t of [...tokens].sort((a, b) => b.length - a.length)) {
     const re = new RegExp("(?<![\\w-])" + escapeRe(t) + "(?![\\w-])", "g");
@@ -250,6 +278,18 @@ html = html.replace(
       renamed++;
       return masked;
     });
+  }
+  let fnRenamed = 0, fnIdx = 0;
+  for (const t of [...fnTokens].sort((a, b) => b.length - a.length)) {
+    const alias = "sfh" + (fnIdx++).toString(36) + String.fromCharCode(97 + (fnIdx % 20)) + "x";
+    const re = new RegExp("\\b" + escapeRe(t) + "\\b", "g");
+    html = html.replace(re, (m, off) => {
+      const prev = html[off - 1];
+      if (prev === "/" || prev === ".") return m; // paths and member access stay
+      fnRenamed++;
+      return alias;
+    });
+    console.log("fn", t, "->", alias);
   }
   console.log("identifier tokens masked:", tokens.size, "occurrences:", renamed);
   // make the exact token map available to the runtime lookup shims
