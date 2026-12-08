@@ -201,8 +201,9 @@
   }
   function sfObfAttr(el, name) {
     var v = el.getAttribute(name);
-    if (v && /[A-Za-z0-9]/.test(v) && !HAS_INVIS.test(v)) {
-      var nv = sfVeilStr(v);
+    // alt/title/aria/placeholder are copyable and visible - same PUA mask as text
+    if (v && /[A-Za-z]/.test(v) && !HAS_PUA.test(v)) {
+      var nv = sfMaskStr(v);
       if (nv !== v) el.setAttribute(name, nv);
     }
   }
