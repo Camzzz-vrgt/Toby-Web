@@ -43,11 +43,32 @@
         const response = await fetchWithParts(fetchUrl);
         if (!response.ok) throw new Error("Could not load " + fetchUrl);
         let html = await response.text();
+        // Threaded-runtime games (butterscotch-host) transfer SharedArrayBuffer
+        // to their workers, which requires real cross-origin isolation. A
+        // document.write-created page can never be cross-origin isolated - not
+        // even when the single-file itself is served over https - so these can
+        // only run on the live site. Say so instead of booting into a crash.
+        if (/butterscotch-host\.js/.test(html)) {
+          const liveUrl = "https://site.tobyweb.online/" + pageUrl.slice(pageUrl.indexOf("files/"));
+          gamestarted = false;
+          const notice = document.createElement("div");
+          notice.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px";
+          notice.innerHTML = '<div style="max-width:540px;background:#111;border:2px solid #fff;padding:26px;color:#fff;text-align:center;font-family:monospace">'
+            + '<h2 style="margin:0 0 14px">This game needs the live site</h2>'
+            + '<p style="line-height:1.6">This one uses a threaded engine that browsers only allow on real web pages, so it can’t run inside the downloaded launcher. That’s a limitation, not a bug - please don’t report it.</p>'
+            + '<p><a href="' + liveUrl + '" target="_blank" rel="noopener" style="display:inline-block;background:#fff;color:#000;padding:12px 26px;text-decoration:none;font-weight:bold;margin:8px 0">PLAY ON TOBYWEB.ONLINE</a></p>'
+            + '<p><a href="#" style="color:#999" data-close>back to the launcher</a></p>'
+            + '</div>';
+          document.body.appendChild(notice);
+          notice.querySelector("[data-close]").addEventListener("click", ev => { ev.preventDefault(); notice.remove(); });
+          try { window.open(liveUrl, "_blank"); } catch (e) {}
+          return;
+        }
         // COI-marker pages are inlined like everything else: the single-file never leaves the user.
         const pageBase = assetBaseOverride
           ? new URL(assetBaseOverride, document.baseURI).href
           : fetchUrl.slice(0, fetchUrl.lastIndexOf("/") + 1);
-        const historyGuard = '<script>(function(){var cdn="' + FILES_BASE + '",fallback="' + LARGE_FILE_FALLBACK_BASE + '",originalFetch=window.fetch.bind(window);var OVERSIZE=__OVERSIZE_LIST__,ovRel=function(u){try{if(typeof u!=="string")return null;if(u.indexOf("blob:")===0||u.indexOf("data:")===0)return null;var abs=new URL(u,document.baseURI).href;if(abs.indexOf(cdn)===0){var rel=abs.slice(cdn.length).split("?")[0].split("#")[0];if(OVERSIZE.indexOf(rel)!==-1)return rel}return null}catch(e){return null}};window.fetch=async function(input,init){var u0=typeof input==="string"?input:(input&&input.url)||"",rel0=ovRel(u0);if(rel0!=null&&typeof input==="string")input=fallback+rel0;var response=await originalFetch(input,init),url=response.url||(typeof input==="string"?input:(input&&input.url)||"");if(!response.ok&&url.indexOf(cdn)===0){var rel=url.slice(cdn.length),qi=url.indexOf("?"),burl=qi===-1?url:url.slice(0,qi),qy=qi===-1?"":url.slice(qi),pad=function(n){return ".part"+String(n).padStart(3,"0")},firstp=await originalFetch(burl+pad(1)+qy,init).catch(function(){return null});if(firstp&&firstp.ok){var bufs=[await firstp.arrayBuffer()];for(var n=2;n<2000;n+=1){var r=await originalFetch(burl+pad(n)+qy,init).catch(function(){return null});if(!r||!r.ok)break;bufs.push(await r.arrayBuffer())}var total=bufs.reduce(function(a,b){return a+b.byteLength},0),merged=new Uint8Array(total),off=0;bufs.forEach(function(b){merged.set(new Uint8Array(b),off);off+=b.byteLength});return new Response(merged,{status:200})}return originalFetch(fallback+rel,init)}return response};var NativeXHR=window.XMLHttpRequest;window.XMLHttpRequest=function(){var x=new NativeXHR();return new Proxy(x,{get:function(t,p){if(p==="open"){return function(){var a=Array.prototype.slice.call(arguments);var rel=ovRel(a[1]);if(rel!=null){a[1]=fallback+rel}return t.open.apply(t,a)}}var v=t[p];return typeof v==="function"?v.bind(t):v},set:function(t,p,v){t[p]=v;return true},has:function(t,p){return p in t}})};window.XMLHttpRequest.prototype=NativeXHR.prototype;var NativeURL=window.URL,locHref=location.href,locDir=locHref.slice(0,locHref.lastIndexOf("/")+1);window.URL=function(url,base){if(base!=null){var s=String(base);if(s===locHref||s===locDir)base=document.baseURI}return new NativeURL(url,base)};window.URL.prototype=NativeURL.prototype;Object.setPrototypeOf(window.URL,NativeURL);["pushState","replaceState"].forEach(function(name){var original=history[name].bind(history);history[name]=function(state,title,url){try{return original(state,title,url)}catch(error){return original(state,title,location.href)}}});var NativeWorker=window.Worker;if(NativeWorker){var wcache={};window.Worker=function(u,s){try{var us=String(u);if(/^https?:/.test(us)&&us.indexOf(cdn)===0){if(!wcache[us]){var xh=new NativeXHR();xh.open("GET",us,false);xh.send(null);if(xh.status>=200&&xh.status<300){wcache[us]=URL.createObjectURL(new Blob([xh.responseText],{type:"text/javascript"}))}else{var fb=fallback+us.slice(cdn.length);var xh2=new NativeXHR();xh2.open("GET",fb,false);xh2.send(null);if(xh2.status>=200&&xh2.status<300)wcache[us]=URL.createObjectURL(new Blob([xh2.responseText],{type:"text/javascript"}))}}if(wcache[us])u=wcache[us]}}catch(e){}var w=new NativeWorker(u,s),opm=w.postMessage.bind(w);w.postMessage=function(m,t){try{opm(m,t)}catch(e){if(String(e).indexOf("DataCloneError")!==-1||/SharedArrayBuffer/.test(String(e))){try{opm({__dead:true})}catch(e2){}}else throw e}};return w};window.Worker.prototype=NativeWorker.prototype;Object.setPrototypeOf(window.Worker,NativeWorker);}var realAlert=window.alert.bind(window);window.alert=function(msg){if(/won.t work until you upload them/i.test(String(msg)))return;realAlert(msg)}})();<\/script>';
+        const historyGuard = '<script>(function(){var cdn="' + FILES_BASE + '",fallback="' + LARGE_FILE_FALLBACK_BASE + '",originalFetch=window.fetch.bind(window);var OVERSIZE=__OVERSIZE_LIST__,ovRel=function(u){try{if(typeof u!=="string")return null;if(u.indexOf("blob:")===0||u.indexOf("data:")===0)return null;var abs=new URL(u,document.baseURI).href;if(abs.indexOf(cdn)===0){var rel=abs.slice(cdn.length).split("?")[0].split("#")[0];if(OVERSIZE.indexOf(rel)!==-1)return rel}return null}catch(e){return null}};var fileRemap=function(u){try{if(typeof u!=="string"||u.indexOf("file:")!==0)return u;var abs=new NativeURL(u,locHref).href;if(abs.indexOf(locDir)!==0)return u;return new NativeURL(abs.slice(locDir.length)||".",document.baseURI).href}catch(e){return u}};window.fetch=async function(input,init){var u0=typeof input==="string"?input:(input&&input.url)||"";if(typeof input==="string"){var fr=fileRemap(input);if(fr!==input)input=fr;u0=input}var rel0=ovRel(u0);if(rel0!=null&&typeof input==="string")input=fallback+rel0;var response=await originalFetch(input,init),url=response.url||(typeof input==="string"?input:(input&&input.url)||"");if(!response.ok&&url.indexOf(cdn)===0){var rel=url.slice(cdn.length),qi=url.indexOf("?"),burl=qi===-1?url:url.slice(0,qi),qy=qi===-1?"":url.slice(qi),pad=function(n){return ".part"+String(n).padStart(3,"0")},firstp=await originalFetch(burl+pad(1)+qy,init).catch(function(){return null});if(firstp&&firstp.ok){var bufs=[await firstp.arrayBuffer()];for(var n=2;n<2000;n+=1){var r=await originalFetch(burl+pad(n)+qy,init).catch(function(){return null});if(!r||!r.ok)break;bufs.push(await r.arrayBuffer())}var total=bufs.reduce(function(a,b){return a+b.byteLength},0),merged=new Uint8Array(total),off=0;bufs.forEach(function(b){merged.set(new Uint8Array(b),off);off+=b.byteLength});return new Response(merged,{status:200})}return originalFetch(fallback+rel,init)}return response};var NativeXHR=window.XMLHttpRequest;window.XMLHttpRequest=function(){var x=new NativeXHR();return new Proxy(x,{get:function(t,p){if(p==="open"){return function(){var a=Array.prototype.slice.call(arguments);if(typeof a[1]==="string")a[1]=fileRemap(a[1]);var rel=ovRel(a[1]);if(rel!=null){a[1]=fallback+rel}return t.open.apply(t,a)}}var v=t[p];return typeof v==="function"?v.bind(t):v},set:function(t,p,v){t[p]=v;return true},has:function(t,p){return p in t}})};window.XMLHttpRequest.prototype=NativeXHR.prototype;var NativeURL=window.URL,locHref=location.href,locDir=locHref.slice(0,locHref.lastIndexOf("/")+1);window.URL=function(url,base){if(base!=null){var s=String(base);if(s===locHref||s===locDir)base=document.baseURI;else if(s.indexOf("file:")===0){try{var br=new NativeURL(s,locHref).href;if(br.indexOf(locDir)===0)base=new NativeURL(br.slice(locDir.length)||".",document.baseURI).href}catch(e0){}}}try{return new NativeURL(url,base)}catch(e){/* relative-base resolution must use the injected CDN base */if(base!=null){try{return new NativeURL(url,new NativeURL(String(base),document.baseURI).href)}catch(e2){}}try{return new NativeURL(url,document.baseURI)}catch(e3){}throw e}};window.URL.prototype=NativeURL.prototype;Object.setPrototypeOf(window.URL,NativeURL);["pushState","replaceState"].forEach(function(name){var original=history[name].bind(history);history[name]=function(state,title,url){try{return original(state,title,url)}catch(error){return original(state,title,location.href)}}});var NativeWorker=window.Worker;if(NativeWorker){var wcache={};(function(){var NativeImage=window.Image;function patchImg(img){try{var desc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");Object.defineProperty(img,"src",{configurable:true,set:function(v){try{var abs=new NativeURL(String(v),document.baseURI).href;if(/^https?:/.test(abs)&&(abs.indexOf("cdn.jsdelivr.net")!==-1||abs.indexOf("githack.com")!==-1||abs.indexOf("github")!==-1)){if(!this.crossOrigin)this.crossOrigin="anonymous"}}catch(e0){}desc.set.call(this,v)},get:function(){return desc.get.call(this)}})}catch(e0){}return img}window.Image=function(w,h){return patchImg(new NativeImage(w,h))};window.Image.prototype=NativeImage.prototype;var origCreate=document.createElement.bind(document);document.createElement=function(tag){var el=origCreate(tag);if(typeof tag==="string"&&tag.toLowerCase()==="img")patchImg(el);return el};})();try{if(typeof window.SharedArrayBuffer==="undefined"){window.SharedArrayBuffer=Object.getPrototypeOf(new WebAssembly.Memory({initial:1,maximum:1,shared:true}).buffer).constructor}}catch(eSAB){}window.Worker=function(u,s){try{var us=String(u);if(us.indexOf("file:")===0&&us.indexOf(locDir)===0)us=new NativeURL(us.slice(locDir.length)||".",document.baseURI).href;try{us=new NativeURL(us,document.baseURI).href}catch(e0){}if(/^https?:/.test(us)&&us.indexOf(cdn)===0){if(!wcache[us]){var xh=new NativeXHR();xh.open("GET",us,false);xh.send(null);var btxt=function(t){t=t.replace(/(^|[^\\w.])(import\\s+(?:[^\'";]*?\\s+from\\s+)?|import\\s*\\(\\s*|export\\s+[^\'";]*?\\s+from\\s+)["\'](\\.{1,2}\\/[^"\']+)["\']/g,function(m,lead,pre,rel){return lead+pre+\'"\'+new NativeURL(rel,us).href+\'"\'});t=t.replace(/import\\.meta\\.url/g,\'"\'+us+\'"\');return t};if(xh.status>=200&&xh.status<300){wcache[us]=URL.createObjectURL(new Blob([btxt(xh.responseText)],{type:"text/javascript"}))}else{var fb=fallback+us.slice(cdn.length);var xh2=new NativeXHR();xh2.open("GET",fb,false);xh2.send(null);if(xh2.status>=200&&xh2.status<300)wcache[us]=URL.createObjectURL(new Blob([btxt(xh2.responseText)],{type:"text/javascript"}))}}if(wcache[us])u=wcache[us]}}catch(e){}var w=new NativeWorker(u,s),opm=w.postMessage.bind(w);w.postMessage=function(m,t){try{opm(m,t)}catch(e){if(String(e).indexOf("DataCloneError")!==-1||/SharedArrayBuffer/.test(String(e))){try{opm({__dead:true})}catch(e2){}}else throw e}};return w};window.Worker.prototype=NativeWorker.prototype;Object.setPrototypeOf(window.Worker,NativeWorker);}var navGuard=function(ev){if(ev.defaultPrevented)return;var t=ev.target,a=t&&t.closest?t.closest("a[href]"):null;if(!a||a.target==="_blank")return;var href=a.getAttribute("href")||"";if(!href||href.charAt(0)==="#"||/^javascript:/i.test(href))return;var abs;try{abs=new NativeURL(href,document.baseURI)}catch(e){return}if(abs.protocol!=="http:"&&abs.protocol!=="https:")return;ev.preventDefault();window.open(abs.href,"_blank")};document.addEventListener("click",navGuard,false);var realAlert=window.alert.bind(window);window.alert=function(msg){if(/won.t work until you upload them/i.test(String(msg)))return;realAlert(msg)}})();<\/script>';
         // Several GameMaker exports resolve runner.data/runner.wasm from the
         // launcher URL instead of the injected base. Keep those runtime files
         // beside the remotely fetched game page.
@@ -59,7 +80,65 @@
           /(["'])\/files\//g,
           "$1" + FILES_BASE
         );
-        var coiShim = "<script>(function(){try{Object.defineProperty(window,\"crossOriginIsolated\",{get:function(){return true}})}catch(e){}if(typeof window.SharedArrayBuffer===\"undefined\"){window.SharedArrayBuffer=function(l){var b=new ArrayBuffer(l||0);Object.defineProperty(b,\"constructor\",{value:window.SharedArrayBuffer});return b};window.SharedArrayBuffer.prototype=ArrayBuffer.prototype}})()<\/script>";
+        // Blob-inline external scripts. Parser-blocking cross-site scripts in a
+        // document.write page are throttled/blocked by Chrome, and each src is one
+        // more uncached-CDN failure point. Fetch them here (with the CDN fallback
+        // chain) and swap in same-document blob: URLs instead.
+        function rewriteModuleSource(t, base) {
+          return t
+            .replace(/(^|[^\w.])(import\s+(?:[^'";]*?\s+from\s+)?|import\s*\(\s*|export\s+[^'";]*?\s+from\s+)["'](\.{1,2}\/[^"']+)["']/g,
+              (m, lead, pre, rel) => lead + pre + '"' + new URL(rel, base).href + '"')
+            .replace(/import\.meta\.url/g, '"' + base + '"');
+        }
+        async function fetchScriptText(u) {
+          const chain = [u];
+          if (u.indexOf(FILES_BASE) === 0) chain.push(LARGE_FILE_FALLBACK_BASE + u.slice(FILES_BASE.length));
+          else if (u.indexOf(LARGE_FILE_FALLBACK_BASE) === 0) chain.push(FILES_BASE + u.slice(LARGE_FILE_FALLBACK_BASE.length));
+          for (const cand of chain) {
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try { const r = await fetch(cand); if (r.ok) return await r.text(); } catch (e) {}
+            }
+          }
+          return null;
+        }
+        async function blobifyScripts(htmlText, baseHref) {
+          const re = /<script\b([^>]*?)>\s*<\/script>/gi;
+          const parts = [];
+          let m;
+          while ((m = re.exec(htmlText))) {
+            const attrs = m[1];
+            const sm = attrs.match(/\bsrc\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i);
+            if (!sm) continue;
+            const src = sm[2] || sm[3] || sm[4];
+            if (!src || /^(blob:|data:|javascript:)/i.test(src)) continue;
+            let abs;
+            try { abs = new URL(src, baseHref).href; } catch (e) { continue; }
+            if (!/^https?:/i.test(abs)) continue;
+            parts.push({
+              start: m.index, end: m.index + m[0].length,
+              attrsWithoutSrc: (attrs.slice(0, sm.index) + attrs.slice(sm.index + sm[0].length)).replace(/\s+/g, " "),
+              abs, isModule: /type\s*=\s*("module"|'module'|module)/i.test(attrs)
+            });
+          }
+          await Promise.all(parts.map(async pt => {
+            let txt = await fetchScriptText(pt.abs);
+            if (txt == null) return;
+            // Scripts that locate assets relative to document.currentScript.src
+            // (home-button, mobile-controls) would see the blob: URL - pin it.
+            txt = txt.replace(/document\.currentScript\s*\?*\s*\.src/g, JSON.stringify(pt.abs));
+            pt.blob = URL.createObjectURL(new Blob([pt.isModule ? rewriteModuleSource(txt, pt.abs) : txt], { type: "text/javascript" }));
+          }));
+          let res = "", pos = 0;
+          for (const pt of parts) {
+            if (!pt.blob) continue;
+            res += htmlText.slice(pos, pt.start);
+            res += "<script" + pt.attrsWithoutSrc + ' src="' + pt.blob + '"></scr' + "ipt>";
+            pos = pt.end;
+          }
+          return res + htmlText.slice(pos);
+        }
+        html = await blobifyScripts(html, pageBase);
+        var coiShim = "<script>(function(){try{Object.defineProperty(window,\"crossOriginIsolated\",{get:function(){return true}})}catch(e){}void 0})()<\/script>";
         html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + pageBase + '">' + coiShim + historyGuard);
         document.open();
         document.write(html);
