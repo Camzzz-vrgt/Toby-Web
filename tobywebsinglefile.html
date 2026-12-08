@@ -8031,7 +8031,10 @@
         // is always fresher than the CDN, so prefer it when it exists.
         // (document.baseURI is the CDN <base> tag — resolve via location.href.)
         let fetchUrl = pageUrl;
-        if (location.protocol !== "file:") {
+        // Same-origin preference is only for local dev mirrors. The single-file
+        // must never pull game files from the site's own bucket (Cloudflare) -
+        // everything comes through the free GitHub CDNs (jsDelivr/githack).
+        if (/^(localhost|127\.)/.test(location.hostname)) {
           const idx = pageUrl.indexOf("files/");
           if (idx !== -1) {
             try {
@@ -8788,7 +8791,7 @@
       const stored = localStorage.getItem(PRESENCE_ENABLED_STORAGE_KEY);
       if (stored === "off") return false;
       if (stored === "on") return true;
-      return !isLocalRuntime();
+      return false; // single-file: presence counter is a Cloudflare worker - disabled
     }
 
     function getPresenceClientId() {
