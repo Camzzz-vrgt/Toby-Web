@@ -27,6 +27,14 @@ html = html
 // 1. Inject the CDN base so every relative URL resolves off GitHub.
 html = html.replace(/<head>/i, `<head>\n  <base href="${CDN}">`);
 
+// 1b. The single-file must never touch the site's Cloudflare account: the
+//     presence counter websocket is disabled entirely, and game files only
+//     ever come from the free GitHub CDNs (jsDelivr/githack).
+html = html.replace(
+  'return !isLocalRuntime();',
+  'return false; // single-file: presence counter is a Cloudflare worker - disabled'
+);
+
 // 2. Point the asset base at the CDN (+ the githack fallback for oversized files).
 html = html.replace(
   'const FILES_BASE = "files/";',
@@ -85,9 +93,113 @@ html = html.replace("        window.location.assign(pageUrl);", remoteBody);
 // 4. Remaining direct navigations go through the fetch loader too.
 html = html.replace(/window\.location\.assign\(/g, "loadRemotePage(");
 
+// 4c. blob: pages deny IndexedDB - the save-rebuild path must not blow up
+//     the game launch. (file: keeps real IDB, so saves still work there.)
+html = html.replace(
+  "if (shouldRebuild) await h7e_e(records);",
+  "if (shouldRebuild) try { await h7e_e(records); } catch (e) {}"
+);
+
+// 4b. blob: documents (the cover's "new tab" option) behave like file: for
+//     standalone pages - inline them through the fetch loader rather than
+//     bouncing to the live site (which would touch Cloudflare).
+html = html.replace(
+  'const liveUrl = "https://site.tobyweb.online/" + pageName;\n      if (location.protocol === "file:") {',
+  'const liveUrl = "https://site.tobyweb.online/" + pageName;\n      if (location.protocol === "file:" || location.protocol === "blob:") {'
+);
+
 // 5. themes.html links would also navigate to a text/plain page; route them
 //    through the fetch loader.
 html = html.replace(/href="(themes|music|report-bug|dmca)\.html"/g, function(m, pg) { return 'href="javascript:void(0)" onclick="loadStandalonePage(&quot;' + pg + '.html&quot;);return false"'; });
+
+// 6. Stealth pass (single-file only, never the main site):
+//    a) Neutral tab identity - the launcher already ships tab-disguise
+//       presets; default the single-file to Google Classroom.
+//    b) Obfuscate every visible markup text node + display attributes with
+//       zero-width characters, so DOM text extraction (filters/extensions)
+//       can't keyword-match game names. The launcher's search/sort already
+//       strips these chars (normalizeCatalogText), and they render invisible.
+//    c) Inject the educational cover page + loading timer + open-location
+//       chooser from tools/sf-cover.html. Its educational text stays readable
+//       on purpose - it's what a scanner is supposed to find.
+
+// 6a. Tab identity.
+html = html.replace(/<title>[^<]*<\/title>/, "<title>Google Classroom</title>");
+html = html.replace(
+  'const DEFAULT_TAB_APPEARANCE = "toby-web";',
+  'const DEFAULT_TAB_APPEARANCE = "google-classroom";'
+);
+html = html.replace(
+  /<link rel="(?:shortcut )?icon"[^>]*>\s*/g,
+  '<link rel="icon" type="image/png" href="files/tab-presets/google-classroom.png">\n  '
+);
+
+// 6b. Markup text obfuscation.
+{
+  const ZWC = ["​", "‌", "‍", "⁠"];
+  let zwi = 0;
+  const obf = (s) => {
+    const c = s.replace(/[​‌‍⁠]/g, "");
+    let o = "";
+    for (let i = 0; i < c.length; i++) {
+      o += c[i];
+      if (i + 1 < c.length && /[A-Za-z0-9]/.test(c[i]) && /[A-Za-z0-9]/.test(c[i + 1])) o += ZWC[zwi++ % 4];
+    }
+    return o;
+  };
+  // Obfuscate text but leave HTML entities (&amp; &#39; etc.) intact.
+  const obfText = (s) => s.split(/(&[a-zA-Z#0-9]+;)/).map((p, i) => (i % 2 ? p : obf(p))).join("");
+  // Whitelisted display-only attributes. value=, data-*, onclick etc. must
+  // keep their exact bytes - JS reads them.
+  const obfAttrs = (tag) => tag.replace(
+    /\b(alt|title|aria-label|placeholder)=(["'])([\s\S]*?)\2/g,
+    (mm, a, q, v) => a + "=" + q + obfText(v) + q
+  );
+  // Tokenizer: tags may contain quoted ">" inside attribute values.
+  const tagRe = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+  const RAW = new Set(["script", "style", "textarea", "title"]);
+  let out = "", last = 0, m, rawDepth = 0;
+  while ((m = tagRe.exec(html))) {
+    out += rawDepth ? html.slice(last, m.index) : obfText(html.slice(last, m.index));
+    const tag = m[0];
+    const escaped = tag.startsWith("<\\"); // <\/script> inside a JS string literal
+    if (!escaped) {
+      const nm = /^<\s*(\/?)\s*([a-zA-Z0-9]+)/.exec(tag);
+      const name = nm ? nm[2].toLowerCase() : "";
+      if (RAW.has(name)) {
+        rawDepth = nm[1] ? Math.max(0, rawDepth - 1) : (/\/>$/.test(tag) ? rawDepth : rawDepth + 1);
+        out += tag;
+      } else if (rawDepth || tag.startsWith("<!")) {
+        out += tag;
+      } else {
+        out += obfAttrs(tag);
+      }
+    } else {
+      out += tag;
+    }
+    last = m.index + tag.length;
+  }
+  out += rawDepth ? html.slice(last) : obfText(html.slice(last));
+  html = out;
+}
+
+// 6c. Educational cover page + timer + about:blank / blob / stay chooser.
+//     Injected right after <body> so it paints before the launcher can.
+//     Plus a head-early storage shim: blob:null pages deny Web Storage, which
+//     would crash launcher code - give them an in-memory stand-in (a blob tab
+//     is ephemeral by design, nothing could persist there anyway).
+{
+  const cover = fs.readFileSync(path.join(__dirname, "sf-cover.html"), "utf8").replace(/\r\n/g, "\n").trimEnd();
+  html = html.replace(/<body[^>]*>/, (m) => m + "\n" + cover);
+  if (!html.includes('id="sf-cover"')) throw new Error("cover injection failed");
+  html = html.replace(/<head>/i, `<head>
+  <script>
+  (function(){function mem(){var m={};return{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}}
+  try{localStorage.getItem("__sf_t")}catch(e){try{Object.defineProperty(window,"localStorage",{value:mem(),configurable:true})}catch(e2){}}
+  try{sessionStorage.getItem("__sf_t")}catch(e){try{Object.defineProperty(window,"sessionStorage",{value:mem(),configurable:true})}catch(e2){}}
+  try{indexedDB.deleteDatabase("__sf_t")}catch(e){try{Object.defineProperty(window,"indexedDB",{value:undefined,configurable:true})}catch(e2){}}})();
+  </script>`);
+}
 
 if (!html.includes(CDN) || html.includes('window.location.assign(pageUrl)')) {
   throw new Error("transform incomplete");
