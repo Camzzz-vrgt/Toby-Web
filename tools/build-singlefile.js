@@ -136,14 +136,21 @@ html = html.replace(
 
 // 6b. Markup text obfuscation.
 {
-  const ZWC = ["​", "‌", "‍", "⁠"];
+    const POOL_A = [], POOL_B = [];
+  for (let tc = 0xE0020; tc <= 0xE007E; tc++) POOL_A.push(String.fromCodePoint(tc));
+  POOL_A.push("\u2061", "\u2062", "\u2063", "\u2064");
+  POOL_B.push("\u200B", "\u200C", "\u200D", "\u2060");
+  const STRIP_RE = /[\u200B-\u200D\u2060-\u2064\u{E0000}-\u{E007F}]/gu;
   let zwi = 0;
   const obf = (s) => {
-    const c = s.replace(/[​‌‍⁠]/g, "");
+    const c = s.replace(STRIP_RE, "");
     let o = "";
     for (let i = 0; i < c.length; i++) {
       o += c[i];
-      if (i + 1 < c.length && /[A-Za-z0-9]/.test(c[i]) && /[A-Za-z0-9]/.test(c[i + 1])) o += ZWC[zwi++ % 4];
+      if (i + 1 < c.length && /[A-Za-z0-9]/.test(c[i]) && /[A-Za-z0-9]/.test(c[i + 1])) {
+        o += POOL_A[zwi % POOL_A.length] + POOL_B[zwi % POOL_B.length];
+        zwi++;
+      }
     }
     return o;
   };
@@ -181,6 +188,15 @@ html = html.replace(
   }
   out += rawDepth ? html.slice(last) : obfText(html.slice(last));
   html = out;
+}
+
+// Search/sort normalizes card text back to plain letters - the strip set must
+// cover every invisible char the obfuscator emits, or search breaks.
+{
+  const oldStrip = "replace(/[" + String.fromCharCode(0x200B, 0x200C, 0x200D, 0x2060) + ']/g, "")';
+  const newStrip = "replace(/[\\u200B-\\u200D\\u2060-\\u2064\\u{E0000}-\\u{E007F}]/gu, \"\")";
+  if (!html.includes(oldStrip)) throw new Error("normalizeCatalogText strip regex not found");
+  html = html.split(oldStrip).join(newStrip);
 }
 
 // 6c. Educational cover page + timer + about:blank / blob / stay chooser.
