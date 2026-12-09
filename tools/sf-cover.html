@@ -84,10 +84,10 @@
 <div class="cov-ask" id="cov-ask">
   <div class="cov-ask-card">
     <h2>Open your workspace</h2>
-    <p class="ask-sub">Choose where to continue. A new window keeps this page open as a study tab.</p>
-    <button class="btn-a" id="cov-blank" type="button">Open in a separate window</button>
-    <button class="btn-b" id="cov-blob" type="button">Open in a new tab</button>
-    <button class="btn-c" id="cov-stay" type="button">Continue on this page</button>
+    <p class="ask-sub">Choose how to open the launcher. A separate window or tab keeps this study page open here.</p>
+    <button class="btn-a" id="cov-blank" type="button">New window (about:blank)</button>
+    <button class="btn-b" id="cov-blob" type="button">New tab (blob URL)</button>
+    <button class="btn-c" id="cov-stay" type="button">Just continue (stays here)</button>
     <label class="cov-remember"><input type="checkbox" id="cov-remember"> Remember my choice</label>
   </div>
 </div>
@@ -316,12 +316,18 @@
       phase = document.getElementById("cov-phase"), ask = document.getElementById("cov-ask"),
       load = document.getElementById("cov-load"), note = document.getElementById("cov-note");
 
+  // this document was minted as a copy (blob tab / blank window): land on the
+  // launcher directly instead of showing the decoy a second time.
+  if (window.SFCOPY || location.hash === "#sfx") {
+    try { cover.remove(); } catch (e) {}
+    unmuteSiteAudio();
+    return;
+  }
+
   function pageHtml() {
-    var s = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-    var m1 = "<!" + "--sf-cover-start-->", m2 = "<!" + "--sf-cover-end-->";
-    var a = s.indexOf(m1), b = s.indexOf(m2, a);
-    if (a > -1 && b > a) s = s.slice(0, a) + s.slice(b + m2.length);
-    return s;
+    // copies carry a flag so they land on the launcher, not the decoy
+    return ("<!DOCTYPE html>\n" + document.documentElement.outerHTML)
+      .replace(/<head>/i, "<head>\n<script>window.SFCOPY=1;<\/script>");
   }
   function reveal() {
     cover.style.transition = "opacity .25s"; cover.style.opacity = "0";
@@ -344,12 +350,13 @@
     if (mode === "blank") {
       try { w = window.open("about:blank", "_blank"); } catch (e) {}
       if (!w) { unmuteSiteAudio(); reveal(); return; } // popup blocked - just open here
+      try { w.location.hash = "sfx"; } catch (e0) {}
       try {
         w.document.open(); w.document.write(pageHtml()); w.document.close();
         openedInNewTab();
       } catch (e) { try { w.close(); } catch (e2) {} reveal(); }
     } else if (mode === "blob") {
-      var u = URL.createObjectURL(new Blob([pageHtml()], { type: "text/html" }));
+      var u = URL.createObjectURL(new Blob([pageHtml()], { type: "text/html" })) + "#sfx";
       try { w = window.open(u, "_blank"); } catch (e) {}
       if (!w) { unmuteSiteAudio(); reveal(); return; }
       openedInNewTab();
