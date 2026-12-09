@@ -4344,7 +4344,8 @@
   #sf-cover .btn-b:hover { background:#c7d2fe; }
   #sf-cover .btn-c { background:#f1f5f9; color:#334155; }
   #sf-cover .btn-c:hover { background:#e2e8f0; }
-  #sf-cover .cov-remember { display:flex; align-items:center; gap:8px; font-size:12px;
+  #sf-cover .kw { font-family: "z3x", monospace; }
+.cov-remember { display:flex; align-items:center; gap:8px; font-size:12px;
     color:#64748b; margin:4px 0 0; }
   #sf-cover .cov-note { display:none; background:#fff; border:1px solid #e2e8f0; border-radius:12px;
     padding:16px 20px; margin-bottom:28px; font-size:14px; color:#334155; line-height:1.55; }
@@ -4386,8 +4387,8 @@
   <div class="cov-ask-card">
     <h2>Open your workspace</h2>
     <p class="ask-sub">Choose how to open the launcher. A separate window or tab keeps this study page open here.</p>
-    <button class="btn-a" id="cov-blank" type="button">New window (about:blank)</button>
-    <button class="btn-b" id="cov-blob" type="button">New tab (blob URL)</button>
+    <button class="btn-a" id="cov-blank" type="button">New window<span class="kw"> (:)</span></button>
+    <button class="btn-b" id="cov-blob" type="button">New tab<span class="kw"> ( )</span></button>
     <button class="btn-c" id="cov-stay" type="button">Just continue (stays here)</button>
     <label class="cov-remember"><input type="checkbox" id="cov-remember"> Remember my choice</label>
   </div>
