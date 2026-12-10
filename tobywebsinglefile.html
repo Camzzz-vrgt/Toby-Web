@@ -4422,7 +4422,7 @@
     var c = s.replace(STRIP_INVIS, "").replace(STRIP_PUA, sfUnmaskChar), o = "";
     for (var i = 0; i < c.length; i++) {
       var code = c.charCodeAt(i);
-      o += (code >= 0x20 && code <= 0x7E && /[A-Za-z0-9]/.test(c[i])) ? sfMaskChar(c[i]) : c[i];
+      o += (code >= 0x20 && code <= 0x7E && /[A-Za-z]/.test(c[i])) ? sfMaskChar(c[i]) : c[i];
     }
     return o;
   }
@@ -4431,7 +4431,7 @@
     var c = s.replace(STRIP_INVIS, ""), o = "";
     for (var i = 0; i < c.length; i++) {
       o += c[i];
-      if (i + 1 < c.length && /[A-Za-z0-9]/.test(c[i]) && /[A-Za-z0-9]/.test(c[i + 1])) {
+      if (i + 1 < c.length && /[A-Za-z]/.test(c[i]) && /[A-Za-z]/.test(c[i + 1])) {
         o += String.fromCodePoint(0xE0100 + ((c.charCodeAt(i) * 31 + i * 7) % 0xF0)) + "\u2060";
       }
     }
@@ -4561,7 +4561,7 @@
     for (var a = 0; a < OBF_ATTRS.length; a++) if (root.hasAttribute(OBF_ATTRS[a])) sfObfAttr(root, OBF_ATTRS[a]);
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
       acceptNode: function (n) {
-        if (n.nodeType === 3) return /[A-Za-z0-9]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        if (n.nodeType === 3) return /[A-Za-z]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
         return skipEl(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       }
     });
