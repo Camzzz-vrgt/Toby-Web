@@ -218,6 +218,30 @@ html = html.replace(
   html = html.replace(needle, needle + "\n      raw = window.sfUnmask ? window.sfUnmask(raw) : raw;");
 }
 
+// 6b35. Countdown self-heal: serialized copies can inherit wait.hidden=true
+//       (countdown already finished on the parent) - unhide it on notice open.
+{
+  const a = 'const wait = document.getElementById("music-notice-wait");';
+  const b = 'close.hidden = true;';
+  const i = html.indexOf(a);
+  if (i < 0) throw new Error('showMusicNotice anchor not found');
+  const j = html.indexOf(b, i);
+  html = html.slice(0, j + b.length) + '\n      wait.hidden = false;' + html.slice(j + b.length);
+  console.log('countdown unhide patched');
+}
+
+// 6b36. Defer the music notice until the decoy cover is gone - otherwise the
+//       5s countdown runs behind the cover and users never see the timer.
+{
+  const a = 'if (localStorage.getItem(musicNoticeKey)) return;';
+  const i = html.indexOf(a);
+  if (i < 0) throw new Error('musicNoticeKey gate not found');
+  html = html.slice(0, i + a.length)
+    + '\n      if (document.getElementById("sf-cover")) { setTimeout(showMusicNotice, 400); return; }'
+    + html.slice(i + a.length);
+  console.log('notice cover gate patched');
+}
+
 // 6b4. Identifier masking: rewrite keyword-bearing id/class tokens to PUA
 //      codepoints everywhere they appear (markup, CSS, JS strings). Runtime
 //      lookup shims in the cover script keep dynamically built references

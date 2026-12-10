@@ -7767,10 +7767,12 @@
 
     function showMusicNotice() {
       if (localStorage.getItem(musicNoticeKey)) return;
+      if (document.getElementById("sf-cover")) { setTimeout(showMusicNotice, 400); return; }
       const notice = document.getElementById("-");
       const close = notice.querySelector(".-");
       const wait = document.getElementById("--");
       close.hidden = true;
+      wait.hidden = false;
       notice.classList.add("open");
       notice.querySelector("a").focus();
       const endsAt = Date.now() + 5000;
