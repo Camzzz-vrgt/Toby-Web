@@ -149,7 +149,8 @@
         }
       } else if (event.key === 'Enter') {
         if (selectedChapter !== null) {
-          window.location.href = document.querySelectorAll('.row')[selectedChapter].href;
+          var __rowHref = document.querySelectorAll('.row')[selectedChapter].href;
+          if (typeof window.sfNav === 'function') { window.sfNav(__rowHref); } else { window.location.href = __rowHref; }
           menuselectaudio.play();
         } 
       }
