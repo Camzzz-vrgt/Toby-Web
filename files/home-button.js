@@ -28,6 +28,21 @@
   var inLauncherDom = typeof window.loadRemotePage === "function";
 
   function goHome() {
+    // Blob: copies of the single-file: the launcher copy is the previous
+    // history entry (opening a game is a real blob navigation), so back
+    // reloads it. siteRoot would land on the raw CDN page instead.
+    if (location.protocol === "blob:") {
+      if (history.length > 1) { history.back(); return; }
+      window.close();
+      return;
+    }
+    // document.write contexts: reload restores the launcher on file://, but
+    // about:blank reloads to an empty page — rewrite the menu through the
+    // surviving launcher machinery instead.
+    if (location.protocol === "about:" && typeof window.loadRemotePage === "function") {
+      window.loadRemotePage("dltrn.html");
+      return;
+    }
     if (inLauncherDom || location.protocol === "file:") {
       location.reload();
     } else {

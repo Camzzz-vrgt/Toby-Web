@@ -1883,6 +1883,10 @@ if (!deltaruneArchives[requestedChapter]) console.warn("Unknown Deltarune chapte
                         location.reload();
                         return;
                     }
+                    if (typeof window.sfNav === 'function') {
+                        window.sfNav('index.html?' + params.toString());
+                        return;
+                    }
                     location.href = new URL('index.html?' + params.toString(), document.baseURI).href;
                     return;
                 }
